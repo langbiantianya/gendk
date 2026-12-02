@@ -1,44 +1,49 @@
 {
+    "version": 1,
     "name": "java spring boot 2",
     "group": "定开web",
+    "derived": [
+        { "key": "JdkVersion", "template": "{{ javaVersion .JdkVersion }}" },
+        { "key": "JdkVersionNumber", "template": "{{ javaVersionNumber .JdkVersion }}" },
+        { "key": "Libs", "template": "{{ gradleDependencies .JdkVersion .Libs }}" }
+    ],
+    "outputName": "{{.ProjectName}}.zip",
     "components": [
         {
             "label": "项目名称",
             "tips": "dk_demo",
             "type": "text",
             "key": "ProjectName",
-            "validate": {
-                "required": true
-            }
+            "validate": { "required": true }
         },
         {
             "label": "模块名称",
             "tips": "demo",
             "type": "text",
             "key": "ModuleName",
-            "validate": {
-                "required": true
-            }
+            "validate": { "required": true }
         },
         {
             "label": "Java 版本",
             "tips": "Java version",
             "type": "select",
-            "options": [
-                {
-                    "lable": "JDK 1.8",
-                    "value": "8",
-                    "default": true
-                },
-                {
-                    "lable": "JDK 17",
-                    "value": "17"
-                }
-            ],
             "key": "JdkVersion",
-            "validate": {
-                "required": true
-            }
+            "options": [
+                { "label": "JDK 1.8", "value": "8", "default": true },
+                { "label": "JDK 17", "value": "17" }
+            ],
+            "validate": { "required": true }
+        },
+        {
+            "label": "nginx渲染模板",
+            "tips": "是否生成 nginx 蓝图文件",
+            "type": "select",
+            "key": "EnableNginx",
+            "options": [
+                { "label": "是", "value": "true" },
+                { "label": "否", "value": "false", "default": true }
+            ],
+            "validate": { "required": true }
         },
         {
             "label": "额外依赖",
@@ -46,71 +51,39 @@
             "type": "checkbox",
             "key": "Libs",
             "options": [
-                {
-                    "lable": "Hutool All",
-                    "value": "Hutool All"
-                },
-                {
-                    "lable": "Apache Commons IO",
-                    "value": "Apache Commons IO"
-                },
-                {
-                    "lable": "Apache Commons Lang",
-                    "value": "Apache Commons Lang"
-                },
-                {
-                    "lable": "Apache Commons Codec",
-                    "value": "Apache Commons Codec"
-                },
-                {
-                    "lable": "OkHttp",
-                    "value": "OkHttp"
-                },
-                {
-                    "lable": "Spring Boot Starter JDBC",
-                    "value": "Spring Boot Starter JDBC"
-                },
-                {
-                    "lable": "Spring Boot Starter Data JPA",
-                    "value": "Spring Boot Starter Data JPA"
-                },
-                {
-                    "lable": "Hive JDBC",
-                    "value": "Hive JDBC"
-                },
-                {
-                    "lable": "MySQL Connector/J",
-                    "value": "MySQL Connector/J"
-                },
-                {
-                    "lable": "Microsoft JDBC Driver For SQL Server",
-                    "value": "Microsoft JDBC Driver For SQL Server"
-                },
-                {
-                    "lable": "PostgreSQL JDBC Driver",
-                    "value": "PostgreSQL JDBC Driver"
-                },
-                {
-                    "lable": "Oracle JDBC Driver",
-                    "value": "Oracle JDBC Driver"
-                }
+                { "label": "Hutool All", "value": "Hutool All" },
+                { "label": "Apache Commons IO", "value": "Apache Commons IO" },
+                { "label": "Apache Commons Lang", "value": "Apache Commons Lang" },
+                { "label": "Apache Commons Codec", "value": "Apache Commons Codec" },
+                { "label": "OkHttp", "value": "OkHttp" },
+                { "label": "Spring Boot Starter JDBC", "value": "Spring Boot Starter JDBC" },
+                { "label": "Spring Boot Starter Data JPA", "value": "Spring Boot Starter Data JPA" },
+                { "label": "MyBatis", "value": "MyBatis" },
+                { "label": "MyBatis Plus", "value": "MyBatis Plus" },
+                { "label": "Java ORM Bee", "value": "Java ORM Bee" },
+                { "label": "Hive JDBC", "value": "Hive JDBC" },
+                { "label": "MySQL Connector/J", "value": "MySQL Connector/J" },
+                { "label": "Microsoft JDBC Driver For SQL Server", "value": "Microsoft JDBC Driver For SQL Server" },
+                { "label": "PostgreSQL JDBC Driver", "value": "PostgreSQL JDBC Driver" },
+                { "label": "Oracle JDBC Driver", "value": "Oracle JDBC Driver" }
             ]
         }
     ],
     "variable": [
-        {
-            "filePath": "main.go"
-        },
-        {
-            "key": "HelloFile",
-            "type": "file",
-            "filePath": "public/static/HelloFile.docx"
-        }
+        { "filePath": "README.md", "type": "text" },
+        { "filePath": "build.gradle.kts", "type": "text" },
+        { "filePath": "settings.gradle.kts", "type": "text" },
+        { "filePath": "src/main/resources/application.yaml", "type": "text" },
+        { "filePath": "dingkai/moduleName/bin/run.sh", "type": "text" },
+        { "filePath": "dingkai/moduleName/bin/start_web.sh", "type": "text" },
+        { "filePath": "dingkai/construction_blueprint/blueprint_2_1/declarative_desc/dk_product_component.yaml.j2", "type": "text" },
+        { "filePath": "dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_ProjectName-api-backend-conf.j2", "type": "text" },
+        { "filePath": "dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_ProjectName-nginx-conf.j2", "type": "text" }
     ],
     "path": [
-        {
-            "source": "go.modd",
-            "target": "go.mod"
-        }
+        { "source": "moduleName", "valueKey": "ModuleName" },
+        { "source": "ProjectName", "valueKey": "ProjectName" },
+        { "source": "gitignore", "target": ".gitignore" },
+        { "source": "blueprint_2_1/data/template/nginx", "whenKey": "EnableNginx", "whenValues": ["true"] }
     ]
 }

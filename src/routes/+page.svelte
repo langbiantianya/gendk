@@ -1,157 +1,257 @@
 <script>
-	let { data } = $props();
 	import { onMount } from 'svelte';
 	import Go from '$lib/wsam/wasm_exec';
-	import InputField from '$lib/component/InputField.svelte';
-	import FileInputField from '$lib/component/FileInputField.svelte';
-	import SelectField from '$lib/component/SelectField.svelte';
 	import CheckboxField from '$lib/component/CheckboxField.svelte';
+	import FileInputField from '$lib/component/FileInputField.svelte';
+	import InputField from '$lib/component/InputField.svelte';
+	import SelectField from '$lib/component/SelectField.svelte';
 
+	let { data } = $props();
 	const { rulesData = [] } = data;
-	let groupSelect = rulesData
-		.map((item) => item.data.group)
-		.filter((item, index, arr) => arr.indexOf(item) === index);
-	console.log(groupSelect);
-	let selectedGroup = $state(groupSelect[0]);
-	console.log(selectedGroup);
-	let groupRulesData = $state(rulesData.filter((item) => selectedGroup === item.data.group));
-	console.log(groupRulesData);
-	let genformData = $state(groupRulesData[0].data);
-	console.log(genformData);
-	/**
-	 * @type {Go | undefined}
-	 */
-	let go = undefined;
-	/**
-	 * @type {WebAssembly.Module | undefined}
-	 */
-	let mod = undefined;
-	/**
-	 * @type {WebAssembly.WebAssemblyInstantiatedSource | WebAssembly.Instance | undefined}
-	 */
-	let inst = undefined;
+	/** @type {Record<string, { default?: Record<string, Function> }>} */
+	const processModules = import.meta.glob('/src/lib/process/*.js', { eager: true });
 
-	async function runWsam() {
-		if (!inst) {
-			console.error('inst未初始化，无法运行');
-			return;
+	const groups = [...new Set(rulesData.map((item) => item.data.group))];
+	let selectedGroup = $state(groups[0] ?? '');
+	let selectedRuleId = $state('');
+
+	let groupRules = $derived(rulesData.filter((item) => item.data.group === selectedGroup));
+	let selectedRule = $derived(
+		groupRules.find((item) => item.fileName === selectedRuleId) ?? groupRules[0]
+	);
+	$effect(() => {
+		if (!groupRules.some((item) => item.fileName === selectedRuleId)) {
+			selectedRuleId = groupRules[0]?.fileName ?? '';
 		}
-		if (!mod) {
-			console.error('mod未初始化，无法运行');
-			return;
-		}
-		if (!go) {
-			console.error('Go未初始化，无法运行');
-			return;
-		}
-		await go.run(inst);
-		inst = await WebAssembly.instantiate(mod, go.importObject); // reset instance
+	});
+
+	let wasmReady = $state(false);
+	let wasmError = $state('');
+	let generating = $state(false);
+
+	/** @type {Go | undefined} */
+	let go;
+
+	/**
+	 * @param {File} file
+	 * @returns {Promise<string>}
+	 */
+	function fileToBase64(file) {
+		return new Promise((resolve, reject) => {
+			const reader = new FileReader();
+			reader.addEventListener('load', () => {
+				const result = String(reader.result ?? '');
+				resolve(result.includes(',') ? result.slice(result.indexOf(',') + 1) : result);
+			});
+			reader.addEventListener('error', () => reject(reader.error));
+			reader.readAsDataURL(file);
+		});
 	}
 
-	function ruleNameSelectChange(e) {
-		const rule = JSON.parse(e.target.value);
-		genformData = rule;
-	}
-	function groupSelectChange(e) {
-		selectedGroup = e.target.value;
-		groupRulesData = rulesData.filter((item) => selectedGroup === item.data.group);
-		genformData = groupRulesData[0].data;
-	}
-	onMount(() => {
-		go = new Go();
-		if (!WebAssembly.instantiateStreaming) {
-			// polyfill
-			WebAssembly.instantiateStreaming = async (resp, importObject) => {
-				const source = await (await resp).arrayBuffer();
-				return await WebAssembly.instantiate(source, importObject);
+	/**
+	 * @param {HTMLFormElement} form
+	 * @param {{ data: { components?: any[] } }} rule
+	 */
+	async function collectFormData(form, rule) {
+		const formData = new FormData(form);
+		const components = rule.data.components ?? [];
+		const checkboxKeys = new Set(
+			components.filter((component) => component.type === 'checkbox').map((component) => component.key)
+		);
+		/** @type {Record<string, { type: 'text' | 'file', value: any }>} */
+		const values = {};
+
+		for (const key of checkboxKeys) {
+			const selected = formData.getAll(key).map(String);
+			const component = components.find((item) => item.key === key);
+			if (component?.validate?.required && selected.length === 0) {
+				throw new Error(`请选择 ${component.label}`);
+			}
+			values[key] = {
+				type: 'text',
+				value: selected
 			};
 		}
 
-		WebAssembly.instantiateStreaming(fetch('wasm/app.wasm'), go.importObject)
-			.then((result) => {
-				mod = result.module;
-				inst = result.instance;
-				console.log('wsam加载成功');
-				runWsam();
-			})
-			.catch((err) => {
-				console.error(err);
-			});
+		for (const [key, value] of formData.entries()) {
+			if (checkboxKeys.has(key)) {
+				continue;
+			}
+			if (value instanceof File) {
+				if (value.size > 0) {
+					values[key] = { type: 'file', value: await fileToBase64(value) };
+				}
+			} else {
+				values[key] = { type: 'text', value: String(value) };
+			}
+		}
+		return values;
+	}
+
+	/**
+	 * @param {Record<string, { type: 'text' | 'file', value: any }>} values
+	 * @param {{ fileName: string, data: any }} rule
+	 */
+	async function processFormData(values, rule) {
+		const processorEntry = Object.entries(processModules).find(([path]) =>
+			path.endsWith(`/${rule.fileName}.js`)
+		);
+		if (!processorEntry) {
+			return values;
+		}
+
+		const processor = processorEntry[1].default ?? {};
+		const processed = { ...values };
+		for (const [key, value] of Object.entries(values)) {
+			const hook = processor[`process${key}`];
+			if (typeof hook === 'function') {
+				processed[key] = await hook(value, values, rule.data);
+			}
+		}
+		if (typeof processor.processGlobal === 'function') {
+			return await processor.processGlobal(processed, rule.data);
+		}
+		return processed;
+	}
+
+	/**
+	 * @param {Record<string, { type: 'text' | 'file', value: any }>} values
+	 */
+	function validateFormValues(values) {
+		if (!values || typeof values !== 'object' || Array.isArray(values)) {
+			throw new Error('processGlobal 必须返回字段对象');
+		}
+		for (const [key, value] of Object.entries(values)) {
+			if (!value || (value.type !== 'text' && value.type !== 'file') || !('value' in value)) {
+				throw new Error(`字段 ${key} 的处理结果必须包含 type 和 value`);
+			}
+		}
+	}
+
+	onMount(() => {
+		const runtime = new Go();
+		go = runtime;
+		let instance;
+
+		const start = async () => {
+			const imports = runtime.importObject;
+			if (!WebAssembly.instantiateStreaming) {
+				WebAssembly.instantiateStreaming = async (response, importObject) => {
+					const source = await (await response).arrayBuffer();
+					return WebAssembly.instantiate(source, importObject);
+				};
+			}
+			const result = await WebAssembly.instantiateStreaming(fetch('wasm/app.wasm'), imports);
+			instance = result.instance;
+			runtime.run(instance);
+			wasmReady = true;
+		};
+
+		start().catch((error) => {
+			wasmError = error instanceof Error ? error.message : String(error);
+			console.error(error);
+		});
 	});
 </script>
 
-<div class="h-full w-full">
-	<div class="mt-4 m-auto w-xs space-y-4">
-		<h1 class="text-3xl font-bold">application initializr</h1>
-		<div>
-			<legend class="fieldset-legend">选择分组</legend>
-			<select name="ruleName" onchange={groupSelectChange} class="select mb-8">
-				{#each groupSelect as group, index}
-					<option value={group} selected={index === 0}>
-						{group}
-					</option>
-				{/each}
-			</select>
-			<legend class="fieldset-legend">选择模板</legend>
-			<select name="ruleName" onchange={ruleNameSelectChange} class="select mb-8">
-				{#each groupRulesData as data, index}
-					<option value={JSON.stringify(data.data)} selected={index === 0}>
-						{data.data?.name || data.filename}
-					</option>
-				{/each}
-			</select>
-		</div>
-		<form
-			class="w-xs"
-			action=""
-			onsubmit={async (e) => {
-				e.preventDefault(); // 阻止默认提交行为
-				const formData = new FormData(e.target); // 获取表单数据
+<main class="flex min-h-dvh w-full justify-center bg-base-200 px-4 py-8">
+	<div class="w-full max-w-lg self-start rounded-2xl bg-base-100 p-6 shadow-xl">
+		<h1 class="mb-6 text-2xl font-bold sm:text-3xl">application initializr</h1>
 
-				// 将FormData转换为JavaScript对象以便使用
-				const data = {};
-				for (const [key, value] of formData.entries()) {
-					// 判断value 是否为文件,是文件的话以文本方式读取转为字符串
-					if (value instanceof File) {
-						// 转换为base64编码
-						const arrayBuffer = await value.arrayBuffer();
-						const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
-						data[key] = { type: 'file', value: base64 };
-					} else {
-						data[key] = { type: 'text', value: value };
-					}
-				}
-				console.log(data);
-				const b64zip = window.genZip(
-					JSON.stringify({
-						name: genformData.name,
-						data
-					})
-				);
-				const a = document.createElement('a');
-				a.href = `data:application/zip;base64,${b64zip}`;
-				a.download = 'go web基础模板.zip';
-				a.click();
-				a.remove();
-			}}
-		>
-			<fieldset class="fieldset">
-				{#each genformData.components as component}
-					{#if component.type === 'text'}
-						<InputField data={component} />
-					{/if}
-					{#if component.type === 'file'}
-						<FileInputField data={component} />
-					{/if}
-					{#if component.type === 'select'}
-						<SelectField data={component} />
-					{/if}
-					{#if component.type === 'checkbox'}
-						<CheckboxField data={component} />
-					{/if}
-				{/each}
-				<button class="btn btn-primary" type="submit">Submit form</button>
-			</fieldset>
-		</form>
+		<div class="mb-6 grid gap-4">
+			<label class="block">
+				<span class="mb-2 block text-sm font-semibold">选择分组</span>
+				<select class="select w-full" bind:value={selectedGroup}>
+					{#each groups as group (group)}
+						<option value={group}>{group}</option>
+					{/each}
+				</select>
+			</label>
+
+			<label class="block">
+				<span class="mb-2 block text-sm font-semibold">选择模板</span>
+				<select class="select w-full" bind:value={selectedRuleId}>
+					{#each groupRules as rule (rule.fileName)}
+						<option value={rule.fileName}>{rule.data.name}</option>
+					{/each}
+				</select>
+			</label>
+		</div>
+
+		{#if wasmError}
+			<div class="alert alert-error">{wasmError}</div>
+		{/if}
+
+		{#if selectedRule}
+			{#key selectedRule.fileName}
+				<form
+					class="space-y-4"
+					onsubmit={async (event) => {
+						event.preventDefault();
+						if (!wasmReady || generating) {
+							return;
+						}
+						generating = true;
+						try {
+							const form = event.currentTarget;
+							const rawFormValues = await collectFormData(form, selectedRule);
+							const formValues = await processFormData(rawFormValues, selectedRule);
+							validateFormValues(formValues);
+							const request = JSON.stringify({
+								name: selectedRule.data.name,
+								data: formValues
+							});
+							const genZip = /** @type {((value: string) => string) | undefined} */ (
+								/** @type {any} */ (window).genZip
+							);
+							if (typeof genZip !== 'function') {
+								throw new Error('WASM 生成器尚未就绪');
+							}
+							const rawResult = genZip(request);
+							const result = JSON.parse(rawResult);
+							if (result.error) {
+								window.alert(result.error);
+								return;
+							}
+
+							const link = document.createElement('a');
+							link.href = `data:application/zip;base64,${result.data}`;
+							link.download = result.fileName;
+							link.style.display = 'none';
+							document.body.appendChild(link);
+							link.click();
+							link.remove();
+						} catch (error) {
+							window.alert(error instanceof Error ? error.message : String(error));
+						} finally {
+							generating = false;
+						}
+					}}
+				>
+					<div class="space-y-5">
+						{#each selectedRule.data.components ?? [] as component (component.key)}
+							<div class="w-full min-w-0">
+								{#if component.type === 'text'}
+									<InputField data={component} />
+								{:else if component.type === 'file'}
+									<FileInputField data={component} />
+								{:else if component.type === 'select'}
+									<SelectField data={component} />
+								{:else if component.type === 'checkbox'}
+									<CheckboxField data={component} />
+								{/if}
+							</div>
+						{/each}
+						<button
+							class="btn btn-primary mt-2 w-full"
+							type="submit"
+							disabled={!wasmReady || generating}
+						>
+							{generating ? '生成中...' : '生成项目'}
+						</button>
+					</div>
+				</form>
+			{/key}
+		{/if}
 	</div>
-</div>
+</main>

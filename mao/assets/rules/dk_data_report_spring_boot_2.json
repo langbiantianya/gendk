@@ -1,36 +1,48 @@
 {
+    "version": 1,
     "name": "spring boot 2 数据上报",
     "group": "数据上报",
+    "outputName": "{{.ProjectName}}.zip",
     "components": [
         {
-            "label": "Hello Text?",
-            "tips": "你好文字",
+            "label": "项目名称",
+            "tips": "dk_demo_data_report",
             "type": "text",
-            "key": "HelloText",
-            "validate": {
-                "required": true,
-                "ValidatorExpr": {
-                    "type": "pattern",
-                    "rule": "^[^0-9]*",
-                    "message": "Hello 不可为数字"
-                }
-            }
+            "key": "ProjectName",
+            "validate": { "required": true }
+        },
+        {
+            "label": "模块名称",
+            "tips": "demo_data_report",
+            "type": "text",
+            "key": "ModuleName",
+            "validate": { "required": true }
+        },
+        {
+            "label": "nginx渲染模板",
+            "tips": "是否生成 nginx 蓝图文件",
+            "type": "select",
+            "key": "EnableNginx",
+            "options": [
+                { "label": "是", "value": "true" },
+                { "label": "否", "value": "false", "default": true }
+            ],
+            "validate": { "required": true }
         }
     ],
     "variable": [
-        {
-            "filePath": "main.go"
-        },
-        {
-            "key": "HelloFile",
-            "type": "file",
-            "filePath": "public/static/HelloFile.docx"
-        }
+        { "filePath": "README.md", "type": "text" },
+        { "filePath": "settings.gradle.kts", "type": "text" },
+        { "filePath": "app/src/main/resources/application.yaml", "type": "text" },
+        { "filePath": "dingkai/moduleName/bin/run.sh", "type": "text" },
+        { "filePath": "dingkai/moduleName/bin/start_web.sh", "type": "text" },
+        { "filePath": "dingkai/construction_blueprint/blueprint_2_1/declarative_desc/dk_product_component.yaml.j2", "type": "text" },
+        { "filePath": "dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_ProjectName-api-backend-conf.j2", "type": "text" },
+        { "filePath": "dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_ProjectName-nginx-conf.j2", "type": "text" }
     ],
     "path": [
-        {
-            "source": "go.modd",
-            "target": "go.mod"
-        }
+        { "source": "moduleName", "valueKey": "ModuleName" },
+        { "source": "ProjectName", "valueKey": "ProjectName" },
+        { "source": "blueprint_2_1/data/template/nginx", "whenKey": "EnableNginx", "whenValues": ["true"] }
     ]
 }

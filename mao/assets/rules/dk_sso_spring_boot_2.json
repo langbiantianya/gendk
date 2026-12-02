@@ -1,36 +1,82 @@
 {
+    "version": 1,
     "name": "saml2 sso",
     "group": "sso",
+    "derived": [
+        { "key": "JdkVersion", "template": "{{ javaVersion .JdkVersion }}" },
+        { "key": "JdkVersionNumber", "template": "{{ javaVersionNumber .JdkVersion }}" },
+        { "key": "Sp", "template": "{{ samlMetadata .pemCA .EntityID .endpoint .logoutEndpoint }}" },
+        { "key": "RegistrationId", "template": "{{ lastPathSegment .endpoint }}" }
+    ],
+    "outputName": "{{.ProjectName}}.zip",
     "components": [
         {
-            "label": "Hello Text?",
-            "tips": "你好文字",
+            "label": "项目名称",
+            "tips": "dk_sso",
             "type": "text",
-            "key": "HelloText",
-            "validate": {
-                "required": true,
-                "ValidatorExpr": {
-                    "type": "pattern",
-                    "rule": "^[^0-9]*",
-                    "message": "Hello 不可为数字"
-                }
-            }
+            "key": "ProjectName",
+            "validate": { "required": true }
+        },
+        {
+            "label": "Java 版本",
+            "tips": "Java version",
+            "type": "select",
+            "key": "JdkVersion",
+            "options": [
+                { "label": "JDK 1.8", "value": "8", "default": true },
+                { "label": "JDK 17", "value": "17" }
+            ],
+            "validate": { "required": true }
+        },
+        {
+            "label": "entityID",
+            "tips": "域名，例如 sso.example.com",
+            "type": "text",
+            "key": "EntityID",
+            "validate": { "required": true }
+        },
+        {
+            "label": "endpoint",
+            "tips": "https://域名/login/saml2/sso/xx",
+            "type": "text",
+            "key": "endpoint",
+            "validate": { "required": true }
+        },
+        {
+            "label": "logoutEndpoint",
+            "tips": "https://域名/logout/saml2/slo",
+            "type": "text",
+            "key": "logoutEndpoint",
+            "validate": { "required": true }
+        },
+        {
+            "label": "标识提供者 (IdP)",
+            "tips": "选择 IdP XML 文件",
+            "type": "file",
+            "key": "idpXml",
+            "validate": { "required": true }
+        },
+        {
+            "label": "pem 证书",
+            "tips": "选择 PEM CA 证书文件",
+            "type": "file",
+            "key": "pemCA",
+            "validate": { "required": true }
         }
     ],
     "variable": [
-        {
-            "filePath": "main.go"
-        },
-        {
-            "key": "HelloFile",
-            "type": "file",
-            "filePath": "public/static/HelloFile.docx"
-        }
+        { "filePath": "README.md", "type": "text" },
+        { "filePath": "build.gradle.kts", "type": "text" },
+        { "filePath": "settings.gradle.kts", "type": "text" },
+        { "filePath": "src/main/resources/application-dev.yaml", "type": "text" },
+        { "filePath": "src/main/resources/application-prod.yaml", "type": "text" },
+        { "filePath": "src/main/java/com/sensorsdata/analytics/sso/config/SecurityConfiguration.java", "type": "text" },
+        { "filePath": "dingkai/construction_blueprint/blueprint_2_1/declarative_desc/dk_product_component.yaml.j2", "type": "text" },
+        { "filePath": "src/main/resources/saml/idp_metadata.xml", "key": "idpXml", "type": "file" },
+        { "filePath": "src/main/resources/saml/Sensor-Analytics.cer", "key": "pemCA", "type": "file" },
+        { "filePath": "src/main/resources/saml/sp_metadata.xml", "key": "Sp", "type": "generated" }
     ],
     "path": [
-        {
-            "source": "go.modd",
-            "target": "go.mod"
-        }
+        { "source": "gitignore", "target": ".gitignore" }
     ]
 }
