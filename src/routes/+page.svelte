@@ -12,8 +12,10 @@
 	const processModules = import.meta.glob('/src/lib/process/*.js', { eager: true });
 
 	const groups = [...new Set(rulesData.map((item) => item.data.group))];
+	const backgrounds = ['/web/683017.jpg', '/web/689357.jpg'];
 	let selectedGroup = $state(groups[0] ?? '');
 	let selectedRuleId = $state('');
+	let backgroundIndex = $state(0);
 
 	let groupRules = $derived(rulesData.filter((item) => item.data.group === selectedGroup));
 	let selectedRule = $derived(
@@ -129,6 +131,13 @@
 	}
 
 	onMount(() => {
+		for (const src of backgrounds) {
+			const image = new Image();
+			image.src = src;
+		}
+		const backgroundTimer = window.setInterval(() => {
+			backgroundIndex = (backgroundIndex + 1) % backgrounds.length;
+		}, 30_000);
 		const runtime = new Go();
 		go = runtime;
 		let instance;
@@ -151,10 +160,15 @@
 			wasmError = error instanceof Error ? error.message : String(error);
 			console.error(error);
 		});
+
+		return () => window.clearInterval(backgroundTimer);
 	});
 </script>
 
-<main class="flex min-h-dvh w-full justify-center bg-base-200 px-4 py-8">
+<main
+	class="flex min-h-dvh w-full justify-center bg-cover bg-center bg-fixed bg-no-repeat px-4 py-8"
+	style:background-image={`linear-gradient(rgba(15, 23, 42, 0.58), rgba(15, 23, 42, 0.58)), url("${backgrounds[backgroundIndex]}")`}
+>
 	<div class="w-full max-w-lg self-start rounded-2xl bg-base-100 p-6 shadow-xl">
 		<h1 class="mb-6 text-2xl font-bold sm:text-3xl">application initializr</h1>
 
