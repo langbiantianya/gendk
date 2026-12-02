@@ -5,7 +5,10 @@
 	import FileInputField from '$lib/component/FileInputField.svelte';
 	import InputField from '$lib/component/InputField.svelte';
 	import SelectField from '$lib/component/SelectField.svelte';
+	import TextareaField from '$lib/component/TextareaField.svelte';
+	import { componentVisible, defaultFormValues, normalizeSelectValues } from '$lib/form';
 
+	/** @type {{ data: { rulesData?: any[] } }} */
 	let { data } = $props();
 	const { rulesData = [] } = data;
 	/** @type {Record<string, { default?: Record<string, Function> }>} */
@@ -21,9 +24,25 @@
 	let selectedRule = $derived(
 		groupRules.find((item) => item.fileName === selectedRuleId) ?? groupRules[0]
 	);
+	/** @type {any[]} */
+	let formComponents = $derived(selectedRule?.data.components ?? []);
+	/** @type {Record<string, any>} */
+	let formValues = $state({});
+	let visibleComponents = $derived(
+		formComponents.filter((component) => componentVisible(component, formValues))
+	);
+	let previousRuleFileName = '';
+
 	$effect(() => {
 		if (!groupRules.some((item) => item.fileName === selectedRuleId)) {
 			selectedRuleId = groupRules[0]?.fileName ?? '';
+		}
+	});
+	$effect(() => {
+		const currentRuleFileName = selectedRule?.fileName ?? '';
+		if (currentRuleFileName !== previousRuleFileName) {
+			previousRuleFileName = currentRuleFileName;
+			formValues = defaultFormValues(selectedRule);
 		}
 	});
 
@@ -31,8 +50,22 @@
 	let wasmError = $state('');
 	let generating = $state(false);
 
-	/** @type {Go | undefined} */
-	let go;
+	/**
+	 * @param {string} key
+	 * @param {any} value
+	 */
+	function updateFormValue(key, value) {
+		formValues[key] = value;
+		normalizeSelectValues(
+			formComponents.filter((component) => componentVisible(component, formValues)),
+			formValues
+		);
+		for (const component of formComponents) {
+			if (!componentVisible(component, formValues)) {
+				delete formValues[component.key];
+			}
+		}
+	}
 
 	/**
 	 * @param {File} file
@@ -51,14 +84,36 @@
 	}
 
 	/**
-	 * @param {HTMLFormElement} form
-	 * @param {{ data: { components?: any[] } }} rule
+	 * @param {string} base64
+	 * @param {string} fileName
 	 */
-	async function collectFormData(form, rule) {
+	function downloadZip(base64, fileName) {
+		const binary = atob(base64);
+		const bytes = new Uint8Array(binary.length);
+		for (let index = 0; index < binary.length; index++) {
+			bytes[index] = binary.charCodeAt(index);
+		}
+		const objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'application/zip' }));
+		const link = document.createElement('a');
+		link.href = objectUrl;
+		link.download = fileName;
+		link.style.display = 'none';
+		document.body.appendChild(link);
+		link.click();
+		link.remove();
+		window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1_000);
+	}
+
+	/**
+	 * @param {HTMLFormElement} form
+	 * @param {any[]} components
+	 */
+	async function collectFormData(form, components) {
 		const formData = new FormData(form);
-		const components = rule.data.components ?? [];
 		const checkboxKeys = new Set(
-			components.filter((component) => component.type === 'checkbox').map((component) => component.key)
+			components
+				.filter((component) => component.type === 'checkbox')
+				.map((component) => component.key)
 		);
 		/** @type {Record<string, { type: 'text' | 'file', value: any }>} */
 		const values = {};
@@ -139,7 +194,6 @@
 			backgroundIndex = (backgroundIndex + 1) % backgrounds.length;
 		}, 30_000);
 		const runtime = new Go();
-		go = runtime;
 		let instance;
 
 		const start = async () => {
@@ -208,12 +262,12 @@
 						generating = true;
 						try {
 							const form = event.currentTarget;
-							const rawFormValues = await collectFormData(form, selectedRule);
-							const formValues = await processFormData(rawFormValues, selectedRule);
-							validateFormValues(formValues);
+							const rawFormValues = await collectFormData(form, visibleComponents);
+							const processedFormValues = await processFormData(rawFormValues, selectedRule);
+							validateFormValues(processedFormValues);
 							const request = JSON.stringify({
 								name: selectedRule.data.name,
-								data: formValues
+								data: processedFormValues
 							});
 							const genZip = /** @type {((value: string) => string) | undefined} */ (
 								/** @type {any} */ (window).genZip
@@ -228,13 +282,7 @@
 								return;
 							}
 
-							const link = document.createElement('a');
-							link.href = `data:application/zip;base64,${result.data}`;
-							link.download = result.fileName;
-							link.style.display = 'none';
-							document.body.appendChild(link);
-							link.click();
-							link.remove();
+							downloadZip(result.data, result.fileName);
 						} catch (error) {
 							window.alert(error instanceof Error ? error.message : String(error));
 						} finally {
@@ -243,16 +291,36 @@
 					}}
 				>
 					<div class="space-y-5">
-						{#each selectedRule.data.components ?? [] as component (component.key)}
+						{#each visibleComponents as component (component.key)}
 							<div class="w-full min-w-0">
-								{#if component.type === 'text'}
-									<InputField data={component} />
+								{#if component.type === 'text' || component.type === 'password'}
+									<InputField
+										data={component}
+										value={formValues[component.key] ?? ''}
+										onchange={(value) => updateFormValue(component.key, value)}
+									/>
+								{:else if component.type === 'textarea'}
+									<TextareaField
+										data={component}
+										value={formValues[component.key] ?? ''}
+										onchange={(value) => updateFormValue(component.key, value)}
+									/>
 								{:else if component.type === 'file'}
 									<FileInputField data={component} />
 								{:else if component.type === 'select'}
-									<SelectField data={component} />
+									<SelectField
+										data={component}
+										value={formValues[component.key] ?? ''}
+										{formValues}
+										onchange={(value) => updateFormValue(component.key, value)}
+									/>
 								{:else if component.type === 'checkbox'}
-									<CheckboxField data={component} />
+									<CheckboxField
+										data={component}
+										values={formValues[component.key] ?? []}
+										{formValues}
+										onchange={(values) => updateFormValue(component.key, values)}
+									/>
 								{/if}
 							</div>
 						{/each}

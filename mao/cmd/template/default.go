@@ -100,13 +100,28 @@ func lastPathSegment(value any) string {
 	return lib.LastPathSegment(stringValue(value))
 }
 
+func trimTrailingSlash(value any) string {
+	return strings.TrimRight(stringValue(value), "/")
+}
+
+func coalesce(values ...any) string {
+	for _, value := range values {
+		if result := strings.TrimSpace(stringValue(value)); result != "" {
+			return result
+		}
+	}
+	return ""
+}
+
 func templateFuncMap() template.FuncMap {
 	return template.FuncMap{
+		"coalesce":           coalesce,
 		"gradleDependencies": gradleDependencies,
 		"javaVersion":        javaVersion,
 		"javaVersionNumber":  javaVersionNumber,
 		"lastPathSegment":    lastPathSegment,
 		"samlMetadata":       samlMetadata,
+		"trimTrailingSlash":  trimTrailingSlash,
 	}
 }
 

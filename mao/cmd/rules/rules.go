@@ -44,6 +44,7 @@ type Component struct {
 	Key      string       `json:"key"`
 	Validate ValidateRule `json:"validate"`
 	Options  []Option     `json:"options"`
+	When     []Condition  `json:"when"`
 }
 
 type ValidateRule struct {
@@ -58,10 +59,17 @@ type ValidatorRule struct {
 }
 
 type Option struct {
-	Label    string `json:"label"`
-	Value    string `json:"value"`
-	Default  bool   `json:"default"`
-	Required bool   `json:"required"`
+	Label    string      `json:"label"`
+	Value    string      `json:"value"`
+	Default  bool        `json:"default"`
+	Required bool        `json:"required"`
+	When     []Condition `json:"when"`
+}
+
+// Condition 根据其他表单字段的值控制组件或选项是否可见。
+type Condition struct {
+	Key    string   `json:"key"`
+	Equals []string `json:"equals"`
 }
 
 // VariableRule 单个文件的变量替换规则

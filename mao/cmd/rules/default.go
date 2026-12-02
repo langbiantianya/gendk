@@ -92,9 +92,12 @@ func validateRuleData(rule RuleData) error {
 		componentKeys[component.Key] = true
 
 		switch component.Type {
-		case "text", "file", "select", "checkbox":
+		case "text", "password", "textarea", "file", "select", "checkbox":
 		default:
 			return fmt.Errorf("组件 %s 的类型 %s 不受支持", component.Key, component.Type)
+		}
+		if err := validateConditions(component.When); err != nil {
+			return fmt.Errorf("组件 %s 的 when 条件无效: %w", component.Key, err)
 		}
 		if component.Type == "select" || component.Type == "checkbox" {
 			if len(component.Options) == 0 {
@@ -107,6 +110,9 @@ func validateRuleData(rule RuleData) error {
 				}
 				if option.Default {
 					defaultCount++
+				}
+				if err := validateConditions(option.When); err != nil {
+					return fmt.Errorf("组件 %s 的 option %s 条件无效: %w", component.Key, option.Value, err)
 				}
 			}
 			if component.Type == "select" && defaultCount > 1 {
@@ -159,6 +165,15 @@ func validateRuleData(rule RuleData) error {
 		}
 		if pathRule.WhenKey != "" && len(pathRule.WhenValues) == 0 {
 			return fmt.Errorf("路径规则 %s 设置了 whenKey 但 whenValues 为空", pathRule.Source)
+		}
+	}
+	return nil
+}
+
+func validateConditions(conditions []Condition) error {
+	for _, condition := range conditions {
+		if condition.Key == "" || len(condition.Equals) == 0 {
+			return fmt.Errorf("key 和 equals 不能为空")
 		}
 	}
 	return nil

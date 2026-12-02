@@ -1,5 +1,16 @@
 <script>
-	let { data } = $props();
+	import { availableOptions } from '$lib/form';
+
+	/**
+	 * @type {{
+	 *   data: any,
+	 *   value?: string,
+	 *   formValues?: Record<string, any>,
+	 *   onchange?: (value: string) => void
+	 * }}
+	 */
+	let { data, value = '', formValues = {}, onchange = () => {} } = $props();
+	const options = $derived(availableOptions(data, formValues));
 </script>
 
 <label class="block w-full">
@@ -8,9 +19,11 @@
 		name={data.key}
 		class="select validator w-full"
 		required={data?.validate?.required}
+		{value}
+		onchange={(event) => onchange(event.currentTarget.value)}
 	>
-		{#each data.options ?? [] as option}
-			<option value={option.value} selected={option.default}>
+		{#each options as option (option.value)}
+			<option value={option.value}>
 				{option.label}
 			</option>
 		{/each}

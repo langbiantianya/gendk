@@ -23,27 +23,27 @@ mao/assets/template/<模板名称>/
 
 ```json
 {
-  "version": 1,
-  "name": "java spring boot 2",
-  "group": "定开web",
-  "outputName": "{{.ProjectName}}.zip",
-  "components": [],
-  "derived": [],
-  "variable": [],
-  "path": []
+	"version": 1,
+	"name": "java spring boot 2",
+	"group": "定开web",
+	"outputName": "{{.ProjectName}}.zip",
+	"components": [],
+	"derived": [],
+	"variable": [],
+	"path": []
 }
 ```
 
-| 字段 | 必填 | 说明 |
-| --- | --- | --- |
-| `version` | 是 | 规则协议版本，当前只支持 `1`。 |
-| `name` | 是 | 前端展示名称，也是后端查找规则的唯一键。 |
-| `group` | 是 | 前端分组名称。 |
-| `outputName` | 是 | ZIP 下载文件名模板，使用 `text/template`。 |
-| `components` | 是 | 前端表单组件，不能为空。 |
-| `derived` | 否 | 按数组顺序计算的派生字段。 |
-| `variable` | 否 | 文件内容渲染和文件替换规则。 |
-| `path` | 否 | ZIP 内路径、文件名和条件写入规则。 |
+| 字段         | 必填 | 说明                                       |
+| ------------ | ---- | ------------------------------------------ |
+| `version`    | 是   | 规则协议版本，当前只支持 `1`。             |
+| `name`       | 是   | 前端展示名称，也是后端查找规则的唯一键。   |
+| `group`      | 是   | 前端分组名称。                             |
+| `outputName` | 是   | ZIP 下载文件名模板，使用 `text/template`。 |
+| `components` | 是   | 前端表单组件，不能为空。                   |
+| `derived`    | 否   | 按数组顺序计算的派生字段。                 |
+| `variable`   | 否   | 文件内容渲染和文件替换规则。               |
+| `path`       | 否   | ZIP 内路径、文件名和条件写入规则。         |
 
 规则在应用启动时加载和校验。以下情况会直接判定规则无效：
 
@@ -53,6 +53,8 @@ mao/assets/template/<模板名称>/
 - 组件 `key` 重复，或使用未知组件类型。
 - 选择组件的 `options` 为空，或 `option.label`、`option.value` 为空。
 - `select` 组件配置了多个默认选项。
+- 组件的 `when` 条件为空，或 `condition.key`、`condition.equals` 为空。
+- 某个 `option.when` 条件为空。
 - `file`、`generated` 类型的变量没有 `key`。
 - 派生字段没有 `key`、没有 `template`，或派生字段 `key` 重复。
 - 路径规则没有可执行的 `target`、`valueKey` 或条件。
@@ -64,28 +66,87 @@ mao/assets/template/<模板名称>/
 目前支持以下类型：
 
 - `text`：单行文本输入。
+- `password`：密码输入，前端使用密码框遮罩内容。
+- `textarea`：多行文本输入，适合证书、私钥等较长内容。
 - `file`：文件输入，前端读取为 Base64。
 - `select`：下拉选择。
 - `checkbox`：多选，提交时为字符串数组。
 
 ```json
 {
-  "label": "Java 版本",
-  "tips": "选择项目使用的 JDK",
-  "type": "select",
-  "key": "JdkVersion",
-  "options": [
-    { "label": "JDK 1.8", "value": "8", "default": true },
-    { "label": "JDK 17", "value": "17" }
-  ],
-  "validate": {
-    "required": true
-  }
+	"label": "Java 版本",
+	"tips": "选择项目使用的 JDK",
+	"type": "select",
+	"key": "JdkVersion",
+	"options": [
+		{ "label": "JDK 1.8", "value": "8", "default": true },
+		{ "label": "JDK 17", "value": "17" }
+	],
+	"validate": {
+		"required": true
+	}
 }
 ```
 
 `options[].default` 用于指定默认选项。`select` 最多只能有一个默认项；没有默认项时，
 浏览器默认选中第一项。
+
+### 条件显示
+
+组件可通过 `when` 根据其他字段的当前值决定是否显示。多个条件之间是“且”关系，
+每个条件内部的 `equals` 数组是“或”关系：
+
+```json
+{
+	"label": "SAML 解密私钥",
+	"type": "textarea",
+	"key": "SAMLDecryptionPrivateKey",
+	"when": [
+		{ "key": "SSOProtocol", "equals": ["saml2"] },
+		{ "key": "SAMLDecryptEncryptedAssertion", "equals": ["true"] }
+	],
+	"validate": { "required": true }
+}
+```
+
+上例只有在协议为 SAML 2.0 且启用了加密断言时才显示并校验私钥。条件的 `key`
+应指向同一规则中排在当前组件之前的字段。选择变化后，前端会重新计算可见组件和选项；
+不再可见的字段不会出现在提交给生成器的数据中，因此后端 `derived`、`variable` 和
+`path` 不应依赖被隐藏的字段。
+
+选项也可以使用 `when` 条件，从同一下拉框中过滤不适用于当前场景的协议或模式：
+
+```json
+{
+	"label": "接入方式",
+	"type": "select",
+	"key": "SSOProtocol",
+	"options": [
+		{
+			"label": "OIDC",
+			"value": "oidc",
+			"default": true,
+			"when": [{ "key": "SSOProvider", "equals": ["microsoft", "okta", "google"] }]
+		},
+		{
+			"label": "SAML 2.0",
+			"value": "saml2",
+			"when": [{ "key": "SSOProvider", "equals": ["microsoft", "okta"] }]
+		},
+		{
+			"label": "OAuth 2.0",
+			"value": "oauth2",
+			"when": [{ "key": "SSOProvider", "equals": ["wecom", "feishu", "qq", "wechat"] }]
+		}
+	]
+}
+```
+
+当上游选择变化导致当前选项不再可用时，前端会切换到当前可用选项中第一个带
+`default` 的选项；没有默认选项时切换到第一项。切换模板时，表单恢复为新规则的默认值。
+
+`text`、`password`、`textarea`、`file`、`select`、`checkbox` 都支持 `when`，
+`select` 和 `checkbox` 的 `options` 还支持选项级 `when`。
 
 ### 校验
 
@@ -93,14 +154,14 @@ mao/assets/template/<模板名称>/
 
 ```json
 {
-  "validate": {
-    "required": true,
-    "validatorExpr": {
-      "type": "pattern",
-      "rule": "^[A-Za-z][A-Za-z0-9_-]*$",
-      "message": "只能使用字母、数字、下划线和中划线，且必须以字母开头"
-    }
-  }
+	"validate": {
+		"required": true,
+		"validatorExpr": {
+			"type": "pattern",
+			"rule": "^[A-Za-z][A-Za-z0-9_-]*$",
+			"message": "只能使用字母、数字、下划线和中划线，且必须以字母开头"
+		}
+	}
 }
 ```
 
@@ -124,20 +185,20 @@ mao/assets/template/<模板名称>/
 
 内置函数：
 
-| 函数 | 说明 |
-| --- | --- |
-| `javaVersion` | 将 `8`、`17`、`JDK 1.8`、`JDK 17` 转换为 `VERSION_1_8` 或 `VERSION_17`。 |
-| `javaVersionNumber` | 将 JDK 选择转换为 `8` 或 `17`。 |
-| `gradleDependencies` | 将复选框依赖名称转换为 `build.gradle.kts` 依赖块。第一个参数是 JDK 值。 |
-| `samlMetadata` | 使用 `(pemCA, entityID, endpoint, logoutEndpoint)` 生成 SAML SP metadata XML。 |
-| `lastPathSegment` | 返回 URL 路径的最后一个非空片段。 |
+| 函数                 | 说明                                                                           |
+| -------------------- | ------------------------------------------------------------------------------ |
+| `javaVersion`        | 将 `8`、`17`、`JDK 1.8`、`JDK 17` 转换为 `VERSION_1_8` 或 `VERSION_17`。       |
+| `javaVersionNumber`  | 将 JDK 选择转换为 `8` 或 `17`。                                                |
+| `gradleDependencies` | 将复选框依赖名称转换为 `build.gradle.kts` 依赖块。第一个参数是 JDK 值。        |
+| `samlMetadata`       | 使用 `(pemCA, entityID, endpoint, logoutEndpoint)` 生成 SAML SP metadata XML。 |
+| `lastPathSegment`    | 返回 URL 路径的最后一个非空片段。                                              |
 
 例如，SAML 规则可以用以下派生字段替换旧版生成器中的专用代码：
 
 ```json
 {
-  "key": "Sp",
-  "template": "{{ samlMetadata .pemCA .EntityID .endpoint .logoutEndpoint }}"
+	"key": "Sp",
+	"template": "{{ samlMetadata .pemCA .EntityID .endpoint .logoutEndpoint }}"
 }
 ```
 
@@ -164,11 +225,11 @@ mao/assets/template/<模板名称>/
 
 ### 类型
 
-| `type` | 行为 |
-| --- | --- |
-| `text` | 用 Go `text/template` 渲染文件内容。省略 `type` 时默认为 `text`。 |
-| `file` | 将表单 `key` 对应的 Base64 文件解码后写入 `filePath`。如果 ZIP 中已有同名文件，则替换；否则追加。 |
-| `generated` | 将派生字段或表单字段 `key` 的字符串内容写入 `filePath`，用于替换模板中的占位文件。 |
+| `type`      | 行为                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------- |
+| `text`      | 用 Go `text/template` 渲染文件内容。省略 `type` 时默认为 `text`。                                 |
+| `file`      | 将表单 `key` 对应的 Base64 文件解码后写入 `filePath`。如果 ZIP 中已有同名文件，则替换；否则追加。 |
+| `generated` | 将派生字段或表单字段 `key` 的字符串内容写入 `filePath`，用于替换模板中的占位文件。                |
 
 `text/template` 使用 `missingkey=error`，因此模板中的字段必须存在。需要输出字面量
 `{{hosts}}` 时，应写成 `{{"{{hosts}}"}}`，不能依赖渲染器特殊处理。
@@ -201,9 +262,9 @@ mao/assets/template/<模板名称>/
 
 ```json
 {
-  "source": "blueprint_2_1/data/template/nginx",
-  "whenKey": "EnableNginx",
-  "whenValues": ["true"]
+	"source": "blueprint_2_1/data/template/nginx",
+	"whenKey": "EnableNginx",
+	"whenValues": ["true"]
 }
 ```
 
@@ -236,19 +297,19 @@ src/lib/process/<规则文件名>.js
 
 ```js
 export function processLibs(value, allValues, ruleData) {
-  return {
-    type: 'text',
-    value: Array.isArray(value.value) ? value.value.join(',') : value.value
-  };
+	return {
+		type: 'text',
+		value: Array.isArray(value.value) ? value.value.join(',') : value.value
+	};
 }
 
 export function processGlobal(allValues) {
-  return allValues;
+	return allValues;
 }
 
 export default {
-  processLibs,
-  processGlobal
+	processLibs,
+	processGlobal
 };
 ```
 
@@ -259,81 +320,82 @@ export default {
 一次生成严格按以下顺序执行：
 
 1. 浏览器读取 `components` 并生成表单。
-2. `file` 字段读取为 Base64；`checkbox` 字段读取为字符串数组。
-3. 执行可选的 `process<Key>` 和 `processGlobal` 钩子。
-4. 校验每个字段仍为合法的 `{ type, value }`。
-5. 后端加载规则并执行 `derived`，每项都能读取前面生成的字段。
-6. 遍历模板目录，对每个路径应用 `path`。条件不满足则跳过。
-7. 根据 `variable` 替换文件内容；没有内容规则的二进制文件原样写入。
-8. 追加模板目录中不存在、但由 `file` 规则提供的新文件。
-9. 使用 `outputName` 渲染下载文件名并生成 ZIP。
+2. 根据当前表单值计算组件级和选项级 `when`，只展示匹配的字段和选项。
+3. `file` 字段读取为 Base64；`checkbox` 字段读取为字符串数组；隐藏字段不提交。
+4. 执行可选的 `process<Key>` 和 `processGlobal` 钩子。
+5. 校验每个字段仍为合法的 `{ type, value }`。
+6. 后端加载规则并执行 `derived`，每项都能读取前面生成的字段。
+7. 遍历模板目录，对每个路径应用 `path`。条件不满足则跳过。
+8. 根据 `variable` 替换文件内容；没有内容规则的二进制文件原样写入。
+9. 追加模板目录中不存在、但由 `file` 规则提供的新文件。
+10. 使用 `outputName` 渲染下载文件名并生成 ZIP。
 
 ## 9. 完整规则示例
 
 ```json
 {
-  "version": 1,
-  "name": "java spring boot 2",
-  "group": "定开web",
-  "outputName": "{{.ProjectName}}.zip",
-  "derived": [
-    { "key": "JdkVersion", "template": "{{ javaVersion .JdkVersion }}" },
-    { "key": "JdkVersionNumber", "template": "{{ javaVersionNumber .JdkVersion }}" },
-    { "key": "Libs", "template": "{{ gradleDependencies .JdkVersion .Libs }}" }
-  ],
-  "components": [
-    {
-      "label": "项目名称",
-      "tips": "dk_demo",
-      "type": "text",
-      "key": "ProjectName",
-      "validate": { "required": true }
-    },
-    {
-      "label": "模块名称",
-      "tips": "demo",
-      "type": "text",
-      "key": "ModuleName",
-      "validate": { "required": true }
-    },
-    {
-      "label": "Java 版本",
-      "tips": "Java version",
-      "type": "select",
-      "key": "JdkVersion",
-      "options": [
-        { "label": "JDK 1.8", "value": "8", "default": true },
-        { "label": "JDK 17", "value": "17" }
-      ],
-      "validate": { "required": true }
-    },
-    {
-      "label": "nginx渲染模板",
-      "tips": "是否生成 nginx 蓝图文件",
-      "type": "select",
-      "key": "EnableNginx",
-      "options": [
-        { "label": "是", "value": "true" },
-        { "label": "否", "value": "false", "default": true }
-      ],
-      "validate": { "required": true }
-    }
-  ],
-  "variable": [
-    { "filePath": "README.md", "type": "text" },
-    { "filePath": "build.gradle.kts", "type": "text" },
-    { "filePath": "settings.gradle.kts", "type": "text" },
-    { "filePath": "src/main/resources/application.yaml", "type": "text" }
-  ],
-  "path": [
-    { "source": "moduleName", "valueKey": "ModuleName" },
-    { "source": "ProjectName", "valueKey": "ProjectName" },
-    { "source": "gitignore", "target": ".gitignore" },
-    {
-      "source": "blueprint_2_1/data/template/nginx",
-      "whenKey": "EnableNginx",
-      "whenValues": ["true"]
-    }
-  ]
+	"version": 1,
+	"name": "java spring boot 2",
+	"group": "定开web",
+	"outputName": "{{.ProjectName}}.zip",
+	"derived": [
+		{ "key": "JdkVersion", "template": "{{ javaVersion .JdkVersion }}" },
+		{ "key": "JdkVersionNumber", "template": "{{ javaVersionNumber .JdkVersion }}" },
+		{ "key": "Libs", "template": "{{ gradleDependencies .JdkVersion .Libs }}" }
+	],
+	"components": [
+		{
+			"label": "项目名称",
+			"tips": "dk_demo",
+			"type": "text",
+			"key": "ProjectName",
+			"validate": { "required": true }
+		},
+		{
+			"label": "模块名称",
+			"tips": "demo",
+			"type": "text",
+			"key": "ModuleName",
+			"validate": { "required": true }
+		},
+		{
+			"label": "Java 版本",
+			"tips": "Java version",
+			"type": "select",
+			"key": "JdkVersion",
+			"options": [
+				{ "label": "JDK 1.8", "value": "8", "default": true },
+				{ "label": "JDK 17", "value": "17" }
+			],
+			"validate": { "required": true }
+		},
+		{
+			"label": "nginx渲染模板",
+			"tips": "是否生成 nginx 蓝图文件",
+			"type": "select",
+			"key": "EnableNginx",
+			"options": [
+				{ "label": "是", "value": "true" },
+				{ "label": "否", "value": "false", "default": true }
+			],
+			"validate": { "required": true }
+		}
+	],
+	"variable": [
+		{ "filePath": "README.md", "type": "text" },
+		{ "filePath": "build.gradle.kts", "type": "text" },
+		{ "filePath": "settings.gradle.kts", "type": "text" },
+		{ "filePath": "src/main/resources/application.yaml", "type": "text" }
+	],
+	"path": [
+		{ "source": "moduleName", "valueKey": "ModuleName" },
+		{ "source": "ProjectName", "valueKey": "ProjectName" },
+		{ "source": "gitignore", "target": ".gitignore" },
+		{
+			"source": "blueprint_2_1/data/template/nginx",
+			"whenKey": "EnableNginx",
+			"whenValues": ["true"]
+		}
+	]
 }
 ```

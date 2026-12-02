@@ -3,7 +3,6 @@ package template
 import (
 	"archive/zip"
 	"bytes"
-	"encoding/base64"
 	"io"
 	"mao/cmd/rules"
 	"strings"
@@ -38,17 +37,8 @@ func sampleData(rule rules.RuleData) map[string]any {
 			"ProjectName": "dk_sso_nginx",
 			"Redirect":    "redirect",
 		}
-	case "dk_sso_spring_boot_2":
-		pem := "-----BEGIN CERTIFICATE-----\nQUJD\n-----END CERTIFICATE-----"
-		data = map[string]any{
-			"ProjectName":    "dk_sso",
-			"JdkVersion":     "17",
-			"EntityID":       "sso.example.com",
-			"endpoint":       "https://sso.example.com/login/saml2/sso/demo",
-			"logoutEndpoint": "https://sso.example.com/logout/saml2/slo",
-			"idpXml":         base64.StdEncoding.EncodeToString([]byte("<EntityDescriptor/>")),
-			"pemCA":          base64.StdEncoding.EncodeToString([]byte(pem)),
-		}
+	case "dk_sso":
+		data = ssoSampleData("microsoft", "oidc")
 	}
 	return data
 }
@@ -80,8 +70,8 @@ func zipFiles(t *testing.T, data []byte) map[string][]byte {
 
 func TestAllRulesGenerateZip(t *testing.T) {
 	allRules := rules.MaoRules.GetAllRules()
-	if len(allRules) != 11 {
-		t.Fatalf("规则数量为 %d，期望 11", len(allRules))
+	if len(allRules) != 9 {
+		t.Fatalf("规则数量为 %d，期望 9", len(allRules))
 	}
 
 	for _, rule := range allRules {
@@ -142,19 +132,154 @@ func TestConditionalNginxAndGeneratedFiles(t *testing.T) {
 		t.Fatalf("额外依赖没有写入 build.gradle.kts:\n%s", build)
 	}
 
-	ssoRule, err := rules.MaoRules.GetRules("saml2 sso")
+	ssoRule, err := rules.MaoRules.GetRules("SSO 接入服务")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ssoFiles := zipFiles(t, mustGenerate(t, NewTemplate(sampleData(ssoRule), ssoRule)))
-	metadata := string(ssoFiles["src/main/resources/saml/sp_metadata.xml"])
-	for _, expected := range []string{"sso.example.com", "QUJD", "login/saml2/sso/demo", "logout/saml2/slo"} {
-		if !strings.Contains(metadata, expected) {
-			t.Errorf("SP metadata 缺少 %q:\n%s", expected, metadata)
+	ssoFiles := zipFiles(t, mustGenerate(t, NewTemplate(ssoVisibleSampleData("microsoft", "saml2"), ssoRule)))
+	config := string(ssoFiles["app/src/main/resources/application-local.yml"])
+	for _, expected := range []string{`provider: "microsoft"`, `protocol: "saml2"`, "tenant-id", "CERTIFICATE"} {
+		if !strings.Contains(config, expected) {
+			t.Errorf("SAML 配置缺少 %q:\n%s", expected, config)
 		}
 	}
-	if string(ssoFiles["src/main/resources/saml/idp_metadata.xml"]) != "<EntityDescriptor/>" {
-		t.Error("IdP XML 文件没有被替换")
+	if strings.Contains(config, `provider: "okta"`) {
+		t.Errorf("SAML 配置包含未选择的 Okta 配置:\n%s", config)
+	}
+	product := string(ssoFiles["dingkai/construction_blueprint/blueprint_2_1/declarative_desc/dk_product_component.yaml.j2"])
+	if !strings.Contains(product, "name: dk_test") || !strings.Contains(product, "program/dk_test/sso/bin/run.sh") {
+		t.Errorf("产品组件没有使用输入的项目名称:\n%s", product)
+	}
+}
+
+func ssoSampleData(provider, protocol string) map[string]any {
+	return map[string]any{
+		"ProjectName":                   "dk_test",
+		"SSOProvider":                   provider,
+		"SSOProtocol":                   protocol,
+		"SSOPublicBaseURL":              "https://sso.example.com",
+		"MicrosoftTenantID":             "tenant-id",
+		"MicrosoftClientID":             "microsoft-client-id",
+		"MicrosoftClientSecret":         "microsoft-client-secret",
+		"MicrosoftSAMLSSOURL":           "",
+		"MicrosoftSAMLIDPEntityID":      "",
+		"OktaOrgURL":                    "https://example.okta.com",
+		"OktaOIDCBaseURL":               "",
+		"OktaClientID":                  "okta-client-id",
+		"OktaClientSecret":              "okta-client-secret",
+		"OktaSAMLSSOURL":                "https://example.okta.com/app/sso",
+		"OktaSAMLIDPEntityID":           "okta-idp-entity-id",
+		"GoogleClientID":                "google-client-id",
+		"GoogleClientSecret":            "google-client-secret",
+		"WeComCorpID":                   "wecom-corp-id",
+		"WeComAgentID":                  "wecom-agent-id",
+		"WeComCorpSecret":               "wecom-corp-secret",
+		"WeComAuthorizationMode":        "web",
+		"FeishuAppID":                   "feishu-app-id",
+		"FeishuAppSecret":               "feishu-app-secret",
+		"FeishuUsernameAttribute":       "user_id",
+		"QQAppID":                       "qq-app-id",
+		"QQAppKey":                      "qq-app-key",
+		"QQUsernameAttribute":           "openid",
+		"WeChatAppID":                   "wechat-app-id",
+		"WeChatAppSecret":               "wechat-app-secret",
+		"WeChatUsernameAttribute":       "openid",
+		"SSOEntityID":                   "",
+		"SSOAudience":                   "",
+		"SAMLCertificate":               "CERTIFICATE",
+		"SAMLDecryptEncryptedAssertion": "false",
+		"SAMLDecryptionPrivateKey":      "",
+	}
+}
+
+func ssoVisibleSampleData(provider, protocol string) map[string]any {
+	data := map[string]any{
+		"ProjectName":      "dk_test",
+		"SSOProvider":      provider,
+		"SSOProtocol":      protocol,
+		"SSOPublicBaseURL": "https://sso.example.com",
+	}
+	switch provider {
+	case "microsoft":
+		data["MicrosoftTenantID"] = "tenant-id"
+		if protocol == "oidc" {
+			data["MicrosoftClientID"] = "microsoft-client-id"
+			data["MicrosoftClientSecret"] = "microsoft-client-secret"
+		} else {
+			data["MicrosoftSAMLSSOURL"] = ""
+			data["MicrosoftSAMLIDPEntityID"] = ""
+			data["SAMLCertificate"] = "CERTIFICATE"
+			data["SAMLDecryptEncryptedAssertion"] = "false"
+		}
+	case "okta":
+		if protocol == "oidc" {
+			data["OktaOrgURL"] = "https://example.okta.com"
+			data["OktaOIDCBaseURL"] = ""
+			data["OktaClientID"] = "okta-client-id"
+			data["OktaClientSecret"] = "okta-client-secret"
+		} else {
+			data["OktaSAMLSSOURL"] = "https://example.okta.com/app/sso"
+			data["OktaSAMLIDPEntityID"] = "okta-idp-entity-id"
+			data["SAMLCertificate"] = "CERTIFICATE"
+			data["SAMLDecryptEncryptedAssertion"] = "false"
+		}
+	case "google":
+		data["GoogleClientID"] = "google-client-id"
+		data["GoogleClientSecret"] = "google-client-secret"
+	case "wecom":
+		data["WeComCorpID"] = "wecom-corp-id"
+		data["WeComAgentID"] = "wecom-agent-id"
+		data["WeComCorpSecret"] = "wecom-corp-secret"
+		data["WeComAuthorizationMode"] = "web"
+	case "feishu":
+		data["FeishuAppID"] = "feishu-app-id"
+		data["FeishuAppSecret"] = "feishu-app-secret"
+		data["FeishuUsernameAttribute"] = "user_id"
+	case "qq":
+		data["QQAppID"] = "qq-app-id"
+		data["QQAppKey"] = "qq-app-key"
+		data["QQUsernameAttribute"] = "openid"
+	case "wechat":
+		data["WeChatAppID"] = "wechat-app-id"
+		data["WeChatAppSecret"] = "wechat-app-secret"
+		data["WeChatUsernameAttribute"] = "openid"
+	}
+	return data
+}
+
+func TestSSOProviderConfigurations(t *testing.T) {
+	rule, err := rules.MaoRules.GetRules("SSO 接入服务")
+	if err != nil {
+		t.Fatal(err)
+	}
+	combinations := [][2]string{
+		{"microsoft", "oidc"},
+		{"microsoft", "saml2"},
+		{"okta", "oidc"},
+		{"okta", "saml2"},
+		{"google", "oidc"},
+		{"wecom", "oauth2"},
+		{"feishu", "oauth2"},
+		{"qq", "oauth2"},
+		{"wechat", "oauth2"},
+	}
+	for _, combination := range combinations {
+		t.Run(combination[0]+"-"+combination[1], func(t *testing.T) {
+			files := zipFiles(t, mustGenerate(t, NewTemplate(ssoVisibleSampleData(combination[0], combination[1]), rule)))
+			config := string(files["app/src/main/resources/application-prod.yml"])
+			if !strings.Contains(config, `provider: "`+combination[0]+`"`) ||
+				!strings.Contains(config, `protocol: "`+combination[1]+`"`) {
+				t.Fatalf("配置中的 provider/protocol 不正确:\n%s", config)
+			}
+			if !strings.Contains(config, `callback: "https://sso.example.com/api/sso/login"`) {
+				t.Fatalf("配置中的 callback 不正确:\n%s", config)
+			}
+			for _, provider := range []string{"microsoft", "okta", "google", "wecom", "feishu", "qq", "wechat"} {
+				if provider != combination[0] && strings.Contains(config, "\n  "+provider+":") {
+					t.Fatalf("配置包含未选择的 %s 提供商配置:\n%s", provider, config)
+				}
+			}
+		})
 	}
 }
 

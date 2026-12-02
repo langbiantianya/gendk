@@ -1,0 +1,107 @@
+---
+sso:
+  provider: {{ printf "%q" .SSOProvider }}
+  protocol: {{ printf "%q" .SSOProtocol }}
+  callback: {{ printf "%q" .SSOCallbackURL }}
+{{ if eq .SSOProvider "microsoft" }}
+  microsoft:
+    tenant_id: {{ printf "%q" .MicrosoftTenantID }}
+{{ if eq .SSOProtocol "oidc" }}
+    oidc:
+      base_url: {{ printf "%q" (printf "https://login.microsoftonline.com/%s/oauth2/v2.0" .MicrosoftTenantID) }}
+      client_id: {{ printf "%q" .MicrosoftClientID }}
+      client_secret: {{ printf "%q" .MicrosoftClientSecret }}
+      scope: "openid profile email"
+      user_info_url: "https://graph.microsoft.com/oidc/userinfo"
+{{ else }}
+    saml:
+      sso_url: {{ printf "%q" .MicrosoftSAMLSSOURL }}
+      identity_provider_entity_id: {{ printf "%q" .MicrosoftSAMLIDPEntityID }}
+      entity_id: {{ printf "%q" .SSOEntityID }}
+      audience: {{ printf "%q" .SSOAudience }}
+      certificate: {{ printf "%q" .SAMLCertificate }}
+      clock_skew_seconds: 120
+      replay_ttl_seconds: 300
+{{ if eq .SAMLDecryptEncryptedAssertion "true" }}
+      decrypt_encrypted_assertion: true
+      decryption_private_key: {{ printf "%q" .SAMLDecryptionPrivateKey }}
+{{ else }}
+      decrypt_encrypted_assertion: false
+{{ end }}
+{{ end }}
+{{ else if eq .SSOProvider "okta" }}
+  okta:
+{{ if eq .SSOProtocol "oidc" }}
+    org_url: {{ printf "%q" .OktaOrgURL }}
+    oidc:
+      base_url: {{ printf "%q" .OktaOIDCBaseURL }}
+      client_id: {{ printf "%q" .OktaClientID }}
+      client_secret: {{ printf "%q" .OktaClientSecret }}
+      scope: "openid profile email"
+{{ else }}
+    saml:
+      sso_url: {{ printf "%q" .OktaSAMLSSOURL }}
+      identity_provider_entity_id: {{ printf "%q" .OktaSAMLIDPEntityID }}
+      entity_id: {{ printf "%q" .SSOEntityID }}
+      audience: {{ printf "%q" .SSOAudience }}
+      certificate: {{ printf "%q" .SAMLCertificate }}
+      clock_skew_seconds: 120
+      replay_ttl_seconds: 300
+{{ if eq .SAMLDecryptEncryptedAssertion "true" }}
+      decrypt_encrypted_assertion: true
+      decryption_private_key: {{ printf "%q" .SAMLDecryptionPrivateKey }}
+{{ else }}
+      decrypt_encrypted_assertion: false
+{{ end }}
+{{ end }}
+{{ else if eq .SSOProvider "google" }}
+  google:
+    oidc:
+      client_id: {{ printf "%q" .GoogleClientID }}
+      client_secret: {{ printf "%q" .GoogleClientSecret }}
+      scope: "openid profile email"
+      authorization_url: "https://accounts.google.com/o/oauth2/v2/auth"
+      token_url: "https://oauth2.googleapis.com/token"
+      user_info_url: "https://openidconnect.googleapis.com/v1/userinfo"
+{{ else if eq .SSOProvider "wecom" }}
+  wecom:
+    corp_id: {{ printf "%q" .WeComCorpID }}
+    agent_id: {{ printf "%q" .WeComAgentID }}
+    oauth:
+      corp_secret: {{ printf "%q" .WeComCorpSecret }}
+      scope: "snsapi_base"
+      authorization_mode: {{ printf "%q" .WeComAuthorizationMode }}
+      authorization_url: ""
+      api_base_url: "https://qyapi.weixin.qq.com/cgi-bin"
+{{ else if eq .SSOProvider "feishu" }}
+  feishu:
+    app_id: {{ printf "%q" .FeishuAppID }}
+    app_secret: {{ printf "%q" .FeishuAppSecret }}
+    oauth:
+      scope: "contact:user.base:readonly"
+      authorization_url: "https://accounts.feishu.cn/open-apis/authen/v1/authorize"
+      token_url: "https://open.feishu.cn/open-apis/authen/v2/oauth/token"
+      user_info_url: "https://open.feishu.cn/open-apis/authen/v1/user_info"
+      username_attribute: {{ printf "%q" .FeishuUsernameAttribute }}
+{{ else if eq .SSOProvider "qq" }}
+  qq:
+    app_id: {{ printf "%q" .QQAppID }}
+    app_key: {{ printf "%q" .QQAppKey }}
+    oauth:
+      scope: "get_user_info"
+      authorization_url: "https://graph.qq.com/oauth2.0/authorize"
+      token_url: "https://graph.qq.com/oauth2.0/token"
+      open_id_url: "https://graph.qq.com/oauth2.0/me"
+      user_info_url: "https://graph.qq.com/user/get_user_info"
+      username_attribute: {{ printf "%q" .QQUsernameAttribute }}
+{{ else if eq .SSOProvider "wechat" }}
+  wechat:
+    app_id: {{ printf "%q" .WeChatAppID }}
+    app_secret: {{ printf "%q" .WeChatAppSecret }}
+    oauth:
+      scope: "snsapi_login"
+      authorization_url: "https://open.weixin.qq.com/connect/qrconnect#wechat_redirect"
+      token_url: "https://api.weixin.qq.com/sns/oauth2/access_token"
+      user_info_url: "https://api.weixin.qq.com/sns/userinfo"
+      username_attribute: {{ printf "%q" .WeChatUsernameAttribute }}
+{{ end }}
