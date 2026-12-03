@@ -23,8 +23,6 @@ type RuleData struct {
 	Variable []VariableRule `json:"variable"`
 	// 路径/文件名替换（对应 JSON 中的 "path" 字段）
 	Path []PathRule `json:"path"`
-	// Derived 是按顺序执行的派生字段，可用于归一化表单值或补充生成内容。
-	Derived []DerivedRule `json:"derived"`
 }
 
 // type Type string
@@ -91,10 +89,4 @@ type PathRule struct {
 	ValueKey   string   `json:"valueKey,omitempty"`   // 使用表单值替换 Source
 	WhenKey    string   `json:"whenKey,omitempty"`    // 可选条件字段
 	WhenValues []string `json:"whenValues,omitempty"` // 条件字段的允许值
-}
-
-// DerivedRule 使用 text/template 表达式计算一个派生字段。
-type DerivedRule struct {
-	Key      string `json:"key"`
-	Template string `json:"template"`
 }

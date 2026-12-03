@@ -11,8 +11,6 @@
 	/** @type {{ data: { rulesData?: any[] } }} */
 	let { data } = $props();
 	const { rulesData = [] } = data;
-	/** @type {Record<string, { default?: Record<string, Function> }>} */
-	const processModules = import.meta.glob('/src/lib/process/*.js', { eager: true });
 
 	const groups = [...new Set(rulesData.map((item) => item.data.group))];
 	const backgrounds = ['/web/683017.jpg', '/web/689357.jpg'];
@@ -145,46 +143,6 @@
 		return values;
 	}
 
-	/**
-	 * @param {Record<string, { type: 'text' | 'file', value: any }>} values
-	 * @param {{ fileName: string, data: any }} rule
-	 */
-	async function processFormData(values, rule) {
-		const processorEntry = Object.entries(processModules).find(([path]) =>
-			path.endsWith(`/${rule.fileName}.js`)
-		);
-		if (!processorEntry) {
-			return values;
-		}
-
-		const processor = processorEntry[1].default ?? {};
-		const processed = { ...values };
-		for (const [key, value] of Object.entries(values)) {
-			const hook = processor[`process${key}`];
-			if (typeof hook === 'function') {
-				processed[key] = await hook(value, values, rule.data);
-			}
-		}
-		if (typeof processor.processGlobal === 'function') {
-			return await processor.processGlobal(processed, rule.data);
-		}
-		return processed;
-	}
-
-	/**
-	 * @param {Record<string, { type: 'text' | 'file', value: any }>} values
-	 */
-	function validateFormValues(values) {
-		if (!values || typeof values !== 'object' || Array.isArray(values)) {
-			throw new Error('processGlobal 必须返回字段对象');
-		}
-		for (const [key, value] of Object.entries(values)) {
-			if (!value || (value.type !== 'text' && value.type !== 'file') || !('value' in value)) {
-				throw new Error(`字段 ${key} 的处理结果必须包含 type 和 value`);
-			}
-		}
-	}
-
 	onMount(() => {
 		for (const src of backgrounds) {
 			const image = new Image();
@@ -263,11 +221,9 @@
 						try {
 							const form = event.currentTarget;
 							const rawFormValues = await collectFormData(form, visibleComponents);
-							const processedFormValues = await processFormData(rawFormValues, selectedRule);
-							validateFormValues(processedFormValues);
 							const request = JSON.stringify({
 								name: selectedRule.data.name,
-								data: processedFormValues
+								data: rawFormValues
 							});
 							const genZip = /** @type {((value: string) => string) | undefined} */ (
 								/** @type {any} */ (window).genZip

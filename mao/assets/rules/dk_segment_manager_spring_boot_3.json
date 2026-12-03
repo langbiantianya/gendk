@@ -2,11 +2,6 @@
     "version": 1,
     "name": "spring boot 3 分群推送服务",
     "group": "分群推送",
-    "derived": [
-        { "key": "JdkVersion", "template": "{{ javaVersion .JdkVersion }}" },
-        { "key": "JdkVersionNumber", "template": "{{ javaVersionNumber .JdkVersion }}" },
-        { "key": "Libs", "template": "{{ gradleDependencies .JdkVersion .Libs }}" }
-    ],
     "outputName": "{{.ProjectName}}.zip",
     "components": [
         {

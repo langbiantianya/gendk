@@ -1,0 +1,156 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+await import('../mao/assets/rules/runtime.js');
+await import('../mao/assets/rules/dk_data_report_spring_boot_2.process.js');
+await import('../mao/assets/rules/dk_java_web_spring_boot_2.process.js');
+await import('../mao/assets/rules/dk_java_web_spring_boot_3.process.js');
+await import('../mao/assets/rules/dk_java_web_spring_boot_4.process.js');
+await import('../mao/assets/rules/dk_segment_manager_spring_boot_2.process.js');
+await import('../mao/assets/rules/dk_segment_manager_spring_boot_3.process.js');
+await import('../mao/assets/rules/dk_sso.process.js');
+await import('../mao/assets/rules/dk_java_web_spring_boot_2.render.js');
+await import('../mao/assets/rules/dk_java_web_spring_boot_3.render.js');
+await import('../mao/assets/rules/dk_java_web_spring_boot_4.render.js');
+await import('../mao/assets/rules/dk_segment_manager_spring_boot_2.render.js');
+await import('../mao/assets/rules/dk_segment_manager_spring_boot_3.render.js');
+
+const ruleRuntime = globalThis.__gendk_rule_runtime;
+
+/**
+ * @param {string} ruleFileName
+ * @param {object} request
+ * @returns {any}
+ */
+function runHook(ruleFileName, request) {
+	return JSON.parse(ruleRuntime.runRender(ruleFileName, JSON.stringify(request)));
+}
+
+/**
+ * @param {string} ruleFileName
+ * @param {Record<string, any>} values
+ * @returns {Record<string, any>}
+ */
+function runProcess(ruleFileName, values) {
+	return JSON.parse(
+		ruleRuntime.runProcess(ruleFileName, JSON.stringify({ ruleFileName, values, rule: {} }))
+	).values;
+}
+
+test('Java 规则由 Go 在渲染前生成最终 JDK 字段', () => {
+	for (const ruleFileName of [
+		'dk_data_report_spring_boot_2',
+		'dk_java_web_spring_boot_2',
+		'dk_java_web_spring_boot_3',
+		'dk_java_web_spring_boot_4',
+		'dk_segment_manager_spring_boot_2',
+		'dk_segment_manager_spring_boot_3'
+	]) {
+		const values = runProcess(ruleFileName, { JdkVersion: '21' });
+		assert.equal(values.JdkVersion, 'VERSION_21');
+		assert.equal(values.JdkVersionNumber, '21');
+	}
+});
+
+test('SSO 规则由 Go 在渲染前生成共用地址字段', () => {
+	const values = runProcess('dk_sso', {
+		SSOPublicBaseURL: 'https://sso.example.com/',
+		SSOEntityID: '',
+		SSOAudience: '',
+		OktaOrgURL: 'https://example.okta.com/',
+		OktaOIDCBaseURL: ''
+	});
+	assert.equal(values.SSOCallbackURL, 'https://sso.example.com/api/sso/login');
+	assert.equal(values.SSOEntityID, 'https://sso.example.com/api/sso/login');
+	assert.equal(values.SSOAudience, 'https://sso.example.com/api/sso/login');
+	assert.equal(values.OktaOIDCBaseURL, 'https://example.okta.com/oauth2/default/v1');
+});
+
+test('Gradle 依赖由 Go 渲染 Hook 在 build.gradle.kts 原位置生成', () => {
+	const content = 'dependencies {\n    // __GENDK_GRADLE_DEPENDENCIES__\n}';
+	const values = {
+		JdkVersionNumber: { type: 'text', value: '21' },
+		Libs: { type: 'text', value: ['Oracle JDBC Driver'] }
+	};
+
+	for (const ruleFileName of [
+		'dk_java_web_spring_boot_2',
+		'dk_java_web_spring_boot_3',
+		'dk_java_web_spring_boot_4',
+		'dk_segment_manager_spring_boot_2',
+		'dk_segment_manager_spring_boot_3'
+	]) {
+		const result = runHook(ruleFileName, {
+			sourcePath: 'build.gradle.kts',
+			targetPath: 'build.gradle.kts',
+			content,
+			values,
+			rule: {}
+		});
+		assert.equal(
+			result.content,
+			[
+				'dependencies {',
+				'    implementation("com.oracle.database.jdbc:ojdbc11:23.9.0.25.07")',
+				'}'
+			].join('\n')
+		);
+	}
+});
+
+test('Go 渲染 Hook 支持内容、路径、跳过、通配符和兜底处理', () => {
+	ruleRuntime.registerRender('demo', {
+		'build.gradle.kts': (/** @type {any} */ request) => ({
+			content: request.content.replace('old', 'new'),
+			path: 'renamed.gradle.kts'
+		}),
+		'**/*.md': (/** @type {any} */ request) => ({ ...request, skip: true })
+	});
+	const baseRequest = {
+		sourcePath: 'build.gradle.kts',
+		targetPath: 'build.gradle.kts',
+		content: 'old',
+		values: {},
+		rule: {}
+	};
+
+	assert.deepEqual(runHook('demo', baseRequest), {
+		content: 'new',
+		path: 'renamed.gradle.kts',
+		skip: false
+	});
+	assert.deepEqual(
+		runHook('demo', {
+			...baseRequest,
+			sourcePath: 'docs/nested/README.md',
+			targetPath: 'docs/nested/README.md'
+		}),
+		{
+			content: 'old',
+			path: 'docs/nested/README.md',
+			skip: true
+		}
+	);
+	assert.deepEqual(runHook('missing', baseRequest), {
+		content: 'old',
+		path: 'build.gradle.kts',
+		skip: false
+	});
+});
+
+test('没有匹配的规则 Hook 时保持文件内容不变', () => {
+	assert.deepEqual(
+		runHook('dk_go_web', {
+			sourcePath: 'main.go',
+			targetPath: 'main.go',
+			content: 'package main',
+			values: {},
+			rule: {}
+		}),
+		{
+			content: 'package main',
+			path: 'main.go',
+			skip: false
+		}
+	);
+});

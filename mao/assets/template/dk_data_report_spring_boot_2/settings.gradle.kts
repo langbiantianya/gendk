@@ -2,56 +2,31 @@
 // Its primary purpose is to define the subprojects.
 // It is also used for some aspects of project-wide configuration, like managing plugins, dependencies, etc.
 // https://docs.gradle.org/current/userguide/settings_file_basics.html
+rootProject.name = "{{.ModuleName}}"
+
 pluginManagement {
     repositories {
-        maven("https://jfrog-internal.sensorsdata.cn/artifactory/maven-public/")
         maven("https://maven.aliyun.com/repository/central")
+        maven("https://jfrog-internal.sensorsdata.cn/artifactory/maven-public/")
         maven("https://maven.aliyun.com/repository/gradle-plugin")
         gradlePluginPortal()
         mavenCentral()
     }
 }
 
-val urlMaps = mapOf(
-    "https://repo.maven.apache.org/maven2" to "https://maven.aliyun.com/repository/central",
-    "https://plugins.gradle.org/m2" to "https://maven.aliyun.com/repository/gradle-plugin"
-)
-
-fun RepositoryHandler.enableMirror() {
-    all {
-        if (this is MavenArtifactRepository) {
-            val originalUrl = this.url.toString().removeSuffix("/")
-            urlMaps[originalUrl]?.let {
-                logger.lifecycle("Repository[$url] is mirrored to $it")
-                this.setUrl(it)
-            }
-        }
-    }
-}
 gradle.allprojects {
     repositories {
-        maven("https://jfrog-internal.sensorsdata.cn/artifactory/maven-public/")
         maven("https://maven.aliyun.com/repository/central")
+        maven("https://jfrog-internal.sensorsdata.cn/artifactory/maven-public/")
         maven("https://maven.aliyun.com/repository/gradle-plugin")
         gradlePluginPortal()
         mavenCentral()
     }
-    buildscript {
-        repositories.enableMirror()
-    }
-    repositories.enableMirror()
-}
-
-gradle.beforeSettings {
-    pluginManagement.repositories.enableMirror()
-    dependencyResolutionManagement.repositories.enableMirror()
 }
 
 plugins {
-    id("org.gradle.toolchains.foojay-resolver-convention") version "0.10.0"
+    id("org.gradle.toolchains.foojay-resolver-convention") version "{{ if eq .JdkVersionNumber "8" }}0.10.0{{ else }}1.0.0{{ end }}"
 }
-
-rootProject.name = "{{.ModuleName}}"
 
 include("core")
 include("app")

@@ -9,11 +9,11 @@ import (
 	"log/slog"
 	"mao/assets"
 	"mao/cmd/rules"
-	"mao/lib"
 	"path"
 	"path/filepath"
 	"strings"
 	"text/template"
+	"time"
 )
 
 type DefaultTemplate struct {
@@ -46,88 +46,8 @@ func stringValue(value any) string {
 	}
 }
 
-func stringSlice(value any) []string {
-	switch typed := value.(type) {
-	case []string:
-		return typed
-	case []any:
-		values := make([]string, 0, len(typed))
-		for _, item := range typed {
-			values = append(values, stringValue(item))
-		}
-		return values
-	case nil:
-		return nil
-	default:
-		return []string{stringValue(typed)}
-	}
-}
-
-func javaVersion(value any) string {
-	switch stringValue(value) {
-	case "17", "JDK 17", "VERSION_17":
-		return "VERSION_17"
-	default:
-		return "VERSION_1_8"
-	}
-}
-
-func javaVersionNumber(value any) string {
-	if javaVersion(value) == "VERSION_17" {
-		return "17"
-	}
-	return "8"
-}
-
-func gradleDependencies(jdkVersion, selected any) string {
-	return lib.GradleDependencyBlock(javaVersion(jdkVersion), stringSlice(selected))
-}
-
-func samlMetadata(pemCA, entityID, endpoint, logoutEndpoint any) (string, error) {
-	pem, err := fileBytes(pemCA)
-	if err != nil {
-		return "", fmt.Errorf("读取 pem 证书失败: %w", err)
-	}
-	return lib.GenerateSAMLMetadata(
-		string(pem),
-		stringValue(entityID),
-		stringValue(endpoint),
-		stringValue(logoutEndpoint),
-	)
-}
-
-func lastPathSegment(value any) string {
-	return lib.LastPathSegment(stringValue(value))
-}
-
-func trimTrailingSlash(value any) string {
-	return strings.TrimRight(stringValue(value), "/")
-}
-
-func coalesce(values ...any) string {
-	for _, value := range values {
-		if result := strings.TrimSpace(stringValue(value)); result != "" {
-			return result
-		}
-	}
-	return ""
-}
-
-func templateFuncMap() template.FuncMap {
-	return template.FuncMap{
-		"coalesce":           coalesce,
-		"gradleDependencies": gradleDependencies,
-		"javaVersion":        javaVersion,
-		"javaVersionNumber":  javaVersionNumber,
-		"lastPathSegment":    lastPathSegment,
-		"samlMetadata":       samlMetadata,
-		"trimTrailingSlash":  trimTrailingSlash,
-	}
-}
-
 func renderTemplateString(name, source string, data map[string]any) (string, error) {
 	parsed, err := template.New(name).
-		Funcs(templateFuncMap()).
 		Option("missingkey=error").
 		Parse(source)
 	if err != nil {
@@ -138,26 +58,6 @@ func renderTemplateString(name, source string, data map[string]any) (string, err
 		return "", err
 	}
 	return result.String(), nil
-}
-
-func (t DefaultTemplate) prepareData() (map[string]any, error) {
-	data := make(map[string]any, len(t.data)+8)
-	for key, value := range t.data {
-		data[key] = value
-	}
-
-	for _, derived := range t.rule.Derived {
-		if derived.Key == "" || derived.Template == "" {
-			return nil, fmt.Errorf("派生字段的 key 和 template 不能为空")
-		}
-		value, err := renderTemplateString("derived:"+derived.Key, derived.Template, data)
-		if err != nil {
-			return nil, fmt.Errorf("计算派生字段 %s 失败: %w", derived.Key, err)
-		}
-		data[derived.Key] = value
-	}
-
-	return data, nil
 }
 
 func pathMatches(filePath, rulePath string) bool {
@@ -180,7 +80,6 @@ func (t DefaultTemplate) renderText(fileData []byte, filePath string, data map[s
 			continue
 		}
 		parsed, err := template.New(variable.FilePath).
-			Funcs(templateFuncMap()).
 			Option("missingkey=error").
 			Parse(string(fileData))
 		if err != nil {
@@ -286,16 +185,25 @@ func writeZipBytes(zw *zip.Writer, header *zip.FileHeader, data []byte) error {
 	return err
 }
 
+func generatedFileMode(fileName string) fs.FileMode {
+	baseName := path.Base(fileName)
+	extension := strings.ToLower(path.Ext(baseName))
+	if baseName == "gradlew" || extension == ".sh" || extension == ".py" {
+		return 0o755
+	}
+	return 0o644
+}
+
 func (t DefaultTemplate) GenZip() ([]byte, error) {
-	data, err := t.prepareData()
+	data, err := t.processedData()
 	if err != nil {
 		return nil, err
 	}
-
 	var buffer bytes.Buffer
 	zw := zip.NewWriter(&buffer)
 	templateRoot := fmt.Sprintf("template/%s", t.rule.FileName)
 	writtenInputFiles := make(map[string]bool)
+	generatedAt := time.Now()
 
 	err = fs.WalkDir(assets.StaticFs, templateRoot, func(filePath string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
@@ -335,8 +243,10 @@ func (t DefaultTemplate) GenZip() ([]byte, error) {
 			return err
 		}
 
+		hookEligible := false
 		if variable := generatedFileRule(t.rule, sourceRelPath); variable != nil {
 			fileData = []byte(stringValue(data[variable.Key]))
+			hookEligible = true
 		} else if variable := inputFileRule(t.rule, sourceRelPath); variable != nil {
 			fileData, err = fileBytes(data[variable.Key])
 			if err != nil {
@@ -344,10 +254,34 @@ func (t DefaultTemplate) GenZip() ([]byte, error) {
 			}
 			writtenInputFiles[variable.FilePath] = true
 		} else {
-			fileData, _, err = t.renderText(fileData, sourceRelPath, data)
+			var matched bool
+			fileData, matched, err = t.renderText(fileData, sourceRelPath, data)
 			if err != nil {
 				return err
 			}
+			hookEligible = matched
+		}
+
+		if hookEligible {
+			response, err := applyRenderFileHook(renderFileHookRequest{
+				RuleFileName: t.rule.FileName,
+				SourcePath:   sourceRelPath,
+				TargetPath:   relPath,
+				Content:      string(fileData),
+				Values:       data,
+				Rule:         t.rule,
+			})
+			if err != nil {
+				return fmt.Errorf("文件 %s 的 JavaScript 钩子执行失败: %w", sourceRelPath, err)
+			}
+			if response.Skip {
+				return nil
+			}
+			relPath, err = cleanZipPath(response.Path)
+			if err != nil {
+				return err
+			}
+			fileData = []byte(response.Content)
 		}
 
 		info, err := entry.Info()
@@ -359,6 +293,8 @@ func (t DefaultTemplate) GenZip() ([]byte, error) {
 			return err
 		}
 		header.Name = relPath
+		header.Modified = generatedAt
+		header.SetMode(generatedFileMode(relPath))
 		header.Method = zip.Deflate
 		slog.Default().Debug("GenZip", "file", relPath)
 		return writeZipBytes(zw, header, fileData)
@@ -391,9 +327,11 @@ func (t DefaultTemplate) GenZip() ([]byte, error) {
 			return nil, fmt.Errorf("读取文件 %s 失败: %w", variable.Key, err)
 		}
 		header := &zip.FileHeader{
-			Name:   relPath,
-			Method: zip.Deflate,
+			Name:     relPath,
+			Method:   zip.Deflate,
+			Modified: generatedAt,
 		}
+		header.SetMode(generatedFileMode(relPath))
 		if err := writeZipBytes(zw, header, fileData); err != nil {
 			_ = zw.Close()
 			return nil, err
@@ -411,7 +349,7 @@ func (t DefaultTemplate) FileName() (string, error) {
 	if outputName == "" {
 		outputName = "{{.ProjectName}}.zip"
 	}
-	data, err := t.prepareData()
+	data, err := t.processedData()
 	if err != nil {
 		return "", err
 	}
