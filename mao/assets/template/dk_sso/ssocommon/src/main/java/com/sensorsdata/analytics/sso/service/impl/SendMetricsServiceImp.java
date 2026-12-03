@@ -1,8 +1,8 @@
 package com.sensorsdata.analytics.sso.service.impl;
 
 import com.sensorsdata.analytics.sso.config.JobConfig;
+import com.sensorsdata.analytics.sso.metrics.SsoBizMetrics;
 import com.sensorsdata.analytics.sso.service.SendMetricsService;
-import com.sensorsdata.analytics.sso.utils.SsoMetricsUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -13,13 +13,14 @@ import org.springframework.stereotype.Service;
 public class SendMetricsServiceImp
 implements SendMetricsService {
     private final JobConfig jobConfig;
+    private final SsoBizMetrics bizMetrics;
 
     @Override
-    public void send() {
+    public void send(String flow, String errorType) {
         if (this.jobConfig.isSendMetrics()) {
-            log.info("send metrics to prometheus !!");
+            log.info("record SSO metrics, flow={}, errorType={}", flow, errorType);
             try {
-                SsoMetricsUtil.sendSso();
+                bizMetrics.error(flow, errorType);
             }
             catch (Exception e) {
                 log.error("send metrics failed!", (Throwable)e);

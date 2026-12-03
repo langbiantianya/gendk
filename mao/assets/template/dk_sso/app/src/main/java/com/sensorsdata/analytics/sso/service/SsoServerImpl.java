@@ -4,6 +4,7 @@ import com.sensorsdata.analytics.sso.api.sso.OAuthTokenResponse;
 import com.sensorsdata.analytics.sso.api.sso.SsoUserProfile;
 import com.sensorsdata.analytics.sso.api.sso.SsoProvider;
 import com.sensorsdata.analytics.sso.api.sso.SsoProviderRegistry;
+import com.sensorsdata.analytics.sso.metrics.SsoBizMetrics;
 import com.sensorsdata.analytics.sso.model.CheckPasswordResult;
 import com.sensorsdata.analytics.sso.model.CheckTokenResult;
 import com.sensorsdata.analytics.sso.model.LoginServerUserInfo;
@@ -26,9 +27,13 @@ import org.springframework.web.util.UriComponentsBuilder;
 @Slf4j
 public class SsoServerImpl implements SsoVerifier {
     private final SsoProviderRegistry providerRegistry;
+    private final SsoBizMetrics bizMetrics;
 
-    public SsoServerImpl(SsoProviderRegistry providerRegistry) {
+    public SsoServerImpl(
+            SsoProviderRegistry providerRegistry,
+            SsoBizMetrics bizMetrics) {
         this.providerRegistry = providerRegistry;
+        this.bizMetrics = bizMetrics;
     }
 
     @Override
@@ -78,7 +83,15 @@ public class SsoServerImpl implements SsoVerifier {
             throw new IllegalArgumentException("SSO access token or authorization code is required");
         }
 
-        CheckTokenResult result = userResult(provider.loadUserInfo(accessToken));
+        long start = System.nanoTime();
+        CheckTokenResult result;
+        try {
+            result = userResult(provider.loadUserInfo(accessToken));
+            bizMetrics.upstream("userinfo", start, 200);
+        } catch (RuntimeException e) {
+            bizMetrics.upstream("userinfo", start, 0);
+            throw e;
+        }
         log.info("SSO_USER_INFORMATION_SUCCESS provider={}, protocol={}, username={}",
                 provider.identityProvider(), provider.protocol(),
                 SsoLogUtils.maskUsername(result.getUsername()));
@@ -115,6 +128,7 @@ public class SsoServerImpl implements SsoVerifier {
                 StringUtils.isNotBlank(request.getParameter("state")),
                 StringUtils.isNotBlank(request.getParameter("SAMLResponse")),
                 StringUtils.isNotBlank(request.getParameter("RelayState")));
+        long start = System.nanoTime();
         try {
             SsoProvider.AuthenticationResult authentication = provider.authenticateCallback(
                     new SsoProvider.CallbackRequest(
@@ -124,6 +138,7 @@ public class SsoServerImpl implements SsoVerifier {
                             request.getParameter("error_description"),
                             request.getParameter("SAMLResponse"),
                             request.getParameter("RelayState")));
+            bizMetrics.upstream("idp_callback", start, 200);
             CheckTokenResult result = userResult(authentication.profile());
             result.setProjectName(request.getParameter("project"));
             result.setRedirectUri(authentication.redirectUri());
@@ -133,6 +148,7 @@ public class SsoServerImpl implements SsoVerifier {
                     SsoLogUtils.maskUsername(result.getUsername()));
             return result;
         } catch (RuntimeException e) {
+            bizMetrics.upstream("idp_callback", start, 0);
             log.error("SSO_CALLBACK_FAILED provider={}, protocol={}",
                     provider.identityProvider(), provider.protocol(), e);
             throw e;
@@ -146,13 +162,21 @@ public class SsoServerImpl implements SsoVerifier {
         }
         log.info("SSO_CODE_EXCHANGE_START provider={}, protocol={}",
                 provider.identityProvider(), provider.protocol());
-        OAuthTokenResponse token = provider.exchangeCode(new SsoProvider.TokenExchangeRequest(
-                request.getParameter("grant_type"),
-                code,
-                request.getParameter("client_id"),
-                request.getParameter("client_secret"),
-                request.getParameter("redirect_uri"),
-                request.getParameter("scope")));
+        long start = System.nanoTime();
+        OAuthTokenResponse token;
+        try {
+            token = provider.exchangeCode(new SsoProvider.TokenExchangeRequest(
+                    request.getParameter("grant_type"),
+                    code,
+                    request.getParameter("client_id"),
+                    request.getParameter("client_secret"),
+                    request.getParameter("redirect_uri"),
+                    request.getParameter("scope")));
+            bizMetrics.upstream("token", start, 200);
+        } catch (RuntimeException e) {
+            bizMetrics.upstream("token", start, 0);
+            throw e;
+        }
         log.info("SSO_CODE_EXCHANGE_SUCCESS provider={}, protocol={}, tokenPresent={}",
                 provider.identityProvider(), provider.protocol(),
                 token != null && StringUtils.isNotBlank(token.getAccessToken()));

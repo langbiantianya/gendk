@@ -1,0 +1,52 @@
+server:
+  tomcat:
+    mbeanregistry:
+      enabled: true
+
+management:
+  endpoints:
+    enabled-by-default: false # Pushgateway 推送模式不依赖入站 actuator 端点
+  metrics:
+    enable:
+      all: false
+      sdd_sso_biz_exception_count: true
+      dingkai_sso_error: true
+      dingkai_sso_upstream_duration: true
+      dingkai_sso_upstream_status: true
+      http.server.requests: true
+      jvm.gc.pause: true
+      jvm.memory.max: true
+      jvm.memory.used: true
+      process.cpu.usage: true
+      tomcat.threads.busy: true
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+        pushgateway:
+          enabled: false # 内置 exporter 只支持单地址，由 MultiNodePushgatewayExporter 多节点推送
+
+sensors:
+  metrics:
+    pushgateway:
+      hosts-file: '${PUSHGATEWAY_HOSTS_FILE:/etc/hosts}'
+      port: 8315
+      scheme: '${PUSHGATEWAY_SCHEME:http}'
+      job: dk_sso
+      push-rate: 15s
+      connect-timeout: 2s
+      read-timeout: 5s
+      grouping-key:
+        product_component: sdd
+        dingkai_product_component: dk_sso
+        module: sso
+        module_role: sso
+        instance: '${HOSTNAME:localhost}:${server.port}'
+  conf:
+    send_metrics: '${SEND_METRICS:false}'
+    product: sdd
+    module: sso
+    role: sso

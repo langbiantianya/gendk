@@ -59,7 +59,7 @@ implements LoginService {
         }
         catch (Exception e) {
             log.error("SSO_VERIFIER_FAILED", (Throwable)e);
-            this.sendMetricsService.send();
+            this.sendMetricsService.send("callback", "verifier_error");
             return this.loginFailedService.errorFailed();
         }
         if (result.getResponse() != null) {
@@ -69,6 +69,7 @@ implements LoginService {
         }
         if (!this.check(result)) {
             log.warn("SSO_LOGIN_USERNAME_MISSING");
+            this.sendMetricsService.send("callback", "username_missing");
             return this.loginFailedService.checkFailed(result);
         }
         CheckTokenResult userInfo = this.fillUserInfo(result);
@@ -83,6 +84,7 @@ implements LoginService {
         if (null == httpResponse || httpResponse.getStatusCode() != HttpStatus.OK) {
             log.error("SSO_ACCOUNT_LOGIN_API_FAILED status={}",
                     httpResponse == null ? "none" : httpResponse.getStatusCode());
+            this.sendMetricsService.send("callback", "platform_login_api_error");
             return this.loginFailedService.apiFailed(httpResponse);
         }
         log.info("SSO_ACCOUNT_LOGIN_API_SUCCESS status={}", httpResponse.getStatusCode());
@@ -96,6 +98,7 @@ implements LoginService {
         catch (NoProjectAccessPermissionException e) {
             log.warn("SSO_PROJECT_RESOLVE_FAILED requestedProject={}",
                     userInfo.getProjectName());
+            this.sendMetricsService.send("callback", "project_access_denied");
             return this.loginFailedService.noProjectAccess(e);
         }
         HttpHeaders apiResponseHeaders = LoginServiceUtil.getApiResponseHeaders(httpResponse);
@@ -109,6 +112,7 @@ implements LoginService {
             } catch (URISyntaxException e) {
                 log.error("SSO_FINAL_REDIRECT_FAILED target={}",
                         SsoLogUtils.safeUri(redirectUri), e);
+                this.sendMetricsService.send("callback", "redirect_uri_invalid");
                 return this.loginFailedService.errorFailed();
             }
         } else {
@@ -122,7 +126,7 @@ implements LoginService {
             }
             catch (Exception e) {
                 log.error("SSO_AFTER_LOGIN_HOOK_FAILED", (Throwable)e);
-                this.sendMetricsService.send();
+                this.sendMetricsService.send("callback", "after_login_hook_error");
                 return this.loginFailedService.errorFailed();
             }
         }

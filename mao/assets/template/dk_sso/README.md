@@ -7,32 +7,32 @@
 
 ## 快速导航
 
-| 接入需求 | 身份提供商 | 协议 | 配置文档 |
-|----------|------------|------|----------|
-| OIDC 登录 | Microsoft Entra ID | `oidc` | [Microsoft OIDC 接入文档](docs/Microsoft-OIDC-接入文档.md) |
-| OIDC 登录 | Okta | `oidc` | [Okta OIDC 接入文档](docs/Okta-OIDC-接入文档.md) |
-| Google 账号登录 | Google | `oidc` | [Google OIDC 接入文档](docs/Google-OIDC-接入文档.md) |
-| Microsoft 企业应用登录 | Microsoft Entra ID | `saml2` | [Microsoft SAML2 接入文档](docs/Microsoft-SAML2-接入文档.md) |
-| Okta 企业应用登录 | Okta | `saml2` | [Okta SAML2 接入文档](docs/Okta-SAML2-接入文档.md) |
-| 网页或扫码登录 | 企业微信 | `oauth2` | [企业微信接入文档](docs/WeCom-OAuth2-接口文档.md) |
-| 企业成员登录 | 飞书 | `oauth2` | [飞书接入文档](docs/Feishu-OAuth2-接口文档.md) |
-| QQ 互联登录 | QQ | `oauth2` | [QQ 接入文档](docs/QQ-OAuth2-接口文档.md) |
-| 微信扫码登录 | 微信开放平台 | `oauth2` | [微信接入文档](docs/WeChat-OAuth2-接口文档.md) |
-| 部署、平台配置与排障 | 全部 | OAuth2 兼容接口 | [部署](#deploy) / [常见问题](#troubleshooting) |
+| 接入需求               | 身份提供商         | 协议            | 配置文档                                                     |
+| ---------------------- | ------------------ | --------------- | ------------------------------------------------------------ |
+| OIDC 登录              | Microsoft Entra ID | `oidc`          | [Microsoft OIDC 接入文档](docs/Microsoft-OIDC-接入文档.md)   |
+| OIDC 登录              | Okta               | `oidc`          | [Okta OIDC 接入文档](docs/Okta-OIDC-接入文档.md)             |
+| Google 账号登录        | Google             | `oidc`          | [Google OIDC 接入文档](docs/Google-OIDC-接入文档.md)         |
+| Microsoft 企业应用登录 | Microsoft Entra ID | `saml2`         | [Microsoft SAML2 接入文档](docs/Microsoft-SAML2-接入文档.md) |
+| Okta 企业应用登录      | Okta               | `saml2`         | [Okta SAML2 接入文档](docs/Okta-SAML2-接入文档.md)           |
+| 网页或扫码登录         | 企业微信           | `oauth2`        | [企业微信接入文档](docs/WeCom-OAuth2-接口文档.md)            |
+| 企业成员登录           | 飞书               | `oauth2`        | [飞书接入文档](docs/Feishu-OAuth2-接口文档.md)               |
+| QQ 互联登录            | QQ                 | `oauth2`        | [QQ 接入文档](docs/QQ-OAuth2-接口文档.md)                    |
+| 微信扫码登录           | 微信开放平台       | `oauth2`        | [微信接入文档](docs/WeChat-OAuth2-接口文档.md)               |
+| 部署、平台配置与排障   | 全部               | OAuth2 兼容接口 | [部署](#deploy) / [常见问题](#troubleshooting)               |
 
 ## 选择接入模式
 
-| 场景 | 推荐模式 |
-|------|----------|
-| Microsoft 365 / Entra ID OIDC 应用 | `provider: microsoft` + `protocol: oidc` |
-| Okta OIDC 应用 | `provider: okta` + `protocol: oidc` |
-| Google Workspace / Google 账号 | `provider: google` + `protocol: oidc` |
-| Microsoft 客户要求 SAML2 | `provider: microsoft` + `protocol: saml2` |
-| Okta 客户要求 SAML2 | `provider: okta` + `protocol: saml2` |
-| 企业微信成员登录 | `provider: wecom` + `protocol: oauth2` |
-| 飞书企业成员登录 | `provider: feishu` + `protocol: oauth2` |
-| QQ 互联登录 | `provider: qq` + `protocol: oauth2` |
-| 微信开放平台扫码登录 | `provider: wechat` + `protocol: oauth2` |
+| 场景                               | 推荐模式                                  |
+| ---------------------------------- | ----------------------------------------- |
+| Microsoft 365 / Entra ID OIDC 应用 | `provider: microsoft` + `protocol: oidc`  |
+| Okta OIDC 应用                     | `provider: okta` + `protocol: oidc`       |
+| Google Workspace / Google 账号     | `provider: google` + `protocol: oidc`     |
+| Microsoft 客户要求 SAML2           | `provider: microsoft` + `protocol: saml2` |
+| Okta 客户要求 SAML2                | `provider: okta` + `protocol: saml2`      |
+| 企业微信成员登录                   | `provider: wecom` + `protocol: oauth2`    |
+| 飞书企业成员登录                   | `provider: feishu` + `protocol: oauth2`   |
+| QQ 互联登录                        | `provider: qq` + `protocol: oauth2`       |
+| 微信开放平台扫码登录               | `provider: wechat` + `protocol: oauth2`   |
 
 具体提供商参数、控制台操作和用户字段映射统一维护在 `docs/` 下的接入文档中。README
 只描述通用运行契约，避免在多处复制提供商配置。
@@ -108,14 +108,28 @@ sso:
   callback: https://sso.example.com/api/sso/login
 ```
 
-| 配置 | 用途 |
-|------|------|
-| `sso.provider` | `microsoft`、`okta`、`google`、`wecom`、`feishu`、`qq` 或 `wechat` |
+| 配置           | 用途                                                                                         |
+| -------------- | -------------------------------------------------------------------------------------------- |
+| `sso.provider` | `microsoft`、`okta`、`google`、`wecom`、`feishu`、`qq` 或 `wechat`                           |
 | `sso.protocol` | Microsoft/Okta/Google 使用 `oidc`；企业微信/飞书/QQ/微信使用 `oauth2`；SAML 应用使用 `saml2` |
-| `sso.callback` | IdP 回调当前服务的 ACS/Redirect URL |
+| `sso.callback` | IdP 回调当前服务的 ACS/Redirect URL                                                          |
+
+## 监控
+
+生产环境通过 Micrometer 每 15 秒向 Pushgateway 推送指标，并上报
+`sdd_sso_biz_exception_count_total`。生产环境默认开启，可通过 `SEND_METRICS=false` 关闭，
+程序会读取 `/etc/hosts`，对其中每个节点以固定端口 `8315` 尝试推送，只将指标写入
+推送成功的节点，并在下一轮自动重试失败节点。hosts 文件路径可通过
+`PUSHGATEWAY_HOSTS_FILE` 覆盖。
+
+固定分组标签为 `product_component=sdd`、`dingkai_product_component=dk_sso`、
+`module=sso`、`module_role=sso`。监控配置、规则和看板统一定义在 `ssocommon`：
+[SSO Prometheus 监控接入](ssocommon/docs/SSO-Prometheus监控接入.md)，
+[Grafana 看板](ssocommon/src/main/resources/monitoring/grafana/dk-sso-overview.json)。
 
 <a id="sensors-platform"></a>
 <a id="deploy"></a>
+
 ## 部署
 
 `checkPassword` 控制启用 SSO 后是否仍保留平台内账号密码登录：
@@ -127,9 +141,9 @@ sensors:
     checkPassword: true
 ```
 
-| 配置值 | 登录方式 |
-|--------|----------|
-| `true` | 同时支持外部 SSO 和平台内账号密码登录 |
+| 配置值  | 登录方式                               |
+| ------- | -------------------------------------- |
+| `true`  | 同时支持外部 SSO 和平台内账号密码登录  |
 | `false` | 仅支持外部 SSO，关闭平台内账号密码登录 |
 
 该配置与任何 IdP 的客户端凭据无关。如需强制所有用户仅通过外部身份提供商登录，设置为
@@ -204,17 +218,18 @@ spadmin restart -m web -p sbp
 ```
 
 <a id="troubleshooting"></a>
+
 ## 常见问题
 
 ### 通用
 
-| 现象 | 检查项 |
-|------|--------|
-| 没有 SSO 登录入口 | 检查 `oauth_authorize_url` 和平台缓存，修改配置后重启 web |
-| `/api/sso/authorize` 返回 400 | 检查 `redirect_uri` 是否存在并完成 URL 编码 |
-| IdP 回调后登录失败 | 检查 `sso.callback`、平台 `oauth_redirect_uri`、Sensors API 连通性 |
-| `/api/sso/token` 返回 code 无效 | 一次性 code 已过期或重复使用，默认有效期 300 秒 |
-| 用户名不存在或无项目权限 | 检查 `preferred_username`、项目配置和自动创建账号策略 |
+| 现象                            | 检查项                                                             |
+| ------------------------------- | ------------------------------------------------------------------ |
+| 没有 SSO 登录入口               | 检查 `oauth_authorize_url` 和平台缓存，修改配置后重启 web          |
+| `/api/sso/authorize` 返回 400   | 检查 `redirect_uri` 是否存在并完成 URL 编码                        |
+| IdP 回调后登录失败              | 检查 `sso.callback`、平台 `oauth_redirect_uri`、Sensors API 连通性 |
+| `/api/sso/token` 返回 code 无效 | 一次性 code 已过期或重复使用，默认有效期 300 秒                    |
+| 用户名不存在或无项目权限        | 检查 `preferred_username`、项目配置和自动创建账号策略              |
 
 ### 提供商文档
 

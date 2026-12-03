@@ -41,6 +41,7 @@ implements UserInfoService {
             catch (Exception e) {
                 log.error("SSO_PASSWORD_COMPATIBILITY_CODE_FAILED username={}",
                         SsoLogUtils.maskUsername(userKey), e);
+                this.sendMetricsService.send("userinfo", "compatibility_code_error");
                 CheckPasswordResult checkPasswordResult = new CheckPasswordResult();
                 checkPasswordResult.setErrorMessage(this.userInfoFailedConfig.getGetPassWordCodeError());
                 return checkPasswordResult;
@@ -53,7 +54,7 @@ implements UserInfoService {
             catch (Exception e) {
                 log.error("SSO_PASSWORD_PLATFORM_CHECK_FAILED username={}",
                         SsoLogUtils.maskUsername(userKey), e);
-                this.sendMetricsService.send();
+                this.sendMetricsService.send("userinfo", "platform_password_error");
                 CheckPasswordResult checkPasswordResult = new CheckPasswordResult();
                 checkPasswordResult.setErrorMessage(this.userInfoFailedConfig.getExceptionMsg());
                 return checkPasswordResult;
@@ -61,6 +62,7 @@ implements UserInfoService {
         } else {
             log.error("SSO_PASSWORD_USERINFO_NO_ENABLED_MODE username={}",
                     SsoLogUtils.maskUsername(userKey));
+            this.sendMetricsService.send("userinfo", "password_login_disabled");
             CheckPasswordResult checkPasswordResult = new CheckPasswordResult();
             checkPasswordResult.setErrorMessage(this.userInfoFailedConfig.getUnexpectedBranch());
             return checkPasswordResult;

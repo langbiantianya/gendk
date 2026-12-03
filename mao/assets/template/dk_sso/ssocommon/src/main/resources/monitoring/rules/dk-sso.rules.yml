@@ -1,0 +1,34 @@
+# 平台业务异常规则已由 Sdd Alert 组的 SddSsoBizExceptionAlert 覆盖。
+# 本文件只补充 Pushgateway 推送停滞和无数据告警。
+
+groups:
+  - name: dk-sso.local
+    interval: 30s
+    rules:
+      - alert: DkSsoPushStale
+        expr: time() - max by (instance) (push_time_seconds{product_component="sdd",module="sso",module_role="sso"}) > 300
+        for: 5m
+        labels:
+          alarm_alias: 定开 SSO 指标停止推送
+          alarm_level: P2
+          alarm_desc: 定开 SSO 超过 5 分钟未向 Pushgateway 推送
+          alarm_cf: https://doc.sensorsdata.cn/pages/viewpage.action?pageId=335118086
+          alarm_rd: fz_dk
+          source: local
+        annotations:
+          summary: 定开 SSO 指标停止推送
+          description: '{{ $labels.instance }} 最后一次推送在 {{ $value }} 秒前'
+
+      - alert: DkSsoNoPushData
+        expr: absent(push_time_seconds{product_component="sdd",module="sso",module_role="sso"})
+        for: 10m
+        labels:
+          alarm_alias: 定开 SSO 无指标数据
+          alarm_level: P2
+          alarm_desc: Pushgateway 中没有任何定开 SSO 指标分组
+          alarm_cf: https://doc.sensorsdata.cn/pages/viewpage.action?pageId=335118086
+          alarm_rd: fz_dk
+          source: local
+        annotations:
+          summary: 定开 SSO 无指标数据
+          description: Pushgateway 中未找到 product_component=sdd, module=sso, module_role=sso 的推送分组

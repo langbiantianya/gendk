@@ -20,6 +20,8 @@ sso:
       entity_id: {{ printf "%q" .SSOEntityID }}
       audience: {{ printf "%q" .SSOAudience }}
       certificate: {{ printf "%q" .SAMLCertificate }}
+      username_attribute: "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name"
+      display_name_attribute: "http://schemas.microsoft.com/identity/claims/displayname"
       clock_skew_seconds: 120
       replay_ttl_seconds: 300
 {{ if eq .SAMLDecryptEncryptedAssertion "true" }}
@@ -45,6 +47,8 @@ sso:
       entity_id: {{ printf "%q" .SSOEntityID }}
       audience: {{ printf "%q" .SSOAudience }}
       certificate: {{ printf "%q" .SAMLCertificate }}
+      username_attribute: "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name"
+      display_name_attribute: "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name"
       clock_skew_seconds: 120
       replay_ttl_seconds: 300
 {{ if eq .SAMLDecryptEncryptedAssertion "true" }}

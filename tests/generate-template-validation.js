@@ -303,6 +303,64 @@ function wrapValues(values) {
 	);
 }
 
+function validateSsoProject(caseName, projectDirectory, files) {
+	const requiredFiles = [
+		'ssocommon/src/main/java/com/sensorsdata/analytics/sso/metrics/SsoBizMetrics.java',
+		'ssocommon/src/main/java/com/sensorsdata/analytics/sso/metrics/HostsFileResolver.java',
+		'ssocommon/src/main/java/com/sensorsdata/analytics/sso/metrics/MultiNodePushgatewayExporter.java',
+		'ssocommon/src/main/java/com/sensorsdata/analytics/sso/metrics/SsoMetricsPushProperties.java',
+		'ssocommon/src/main/resources/application-ssocommon.yml',
+		'ssocommon/src/main/resources/monitoring/rules/dk-sso.rules.yml',
+		'ssocommon/src/main/resources/monitoring/grafana/dk-sso-overview.json',
+		'ssocommon/docs/SSO-Prometheus监控接入.md'
+	];
+	for (const fileName of requiredFiles) {
+		if (!files.includes(fileName)) {
+			throw new Error(`${caseName}: SSO 监控文件缺失: ${fileName}`);
+		}
+	}
+
+	const monitorConfig = readFileSync(
+		join(projectDirectory, 'ssocommon/src/main/resources/application-ssocommon.yml'),
+		'utf8'
+	);
+	for (const expected of [
+		'sdd_sso_biz_exception_count: true',
+		'dingkai_product_component: dk_sso',
+		'module_role: sso',
+		'push-rate: 15s',
+		'hosts-file:',
+		'port: 8315',
+		'enabled: false'
+	]) {
+		if (!monitorConfig.includes(expected)) {
+			throw new Error(`${caseName}: SSO 监控配置缺少 ${expected}`);
+		}
+	}
+
+	const dashboard = JSON.parse(
+		readFileSync(
+			join(
+				projectDirectory,
+				'ssocommon/src/main/resources/monitoring/grafana/dk-sso-overview.json'
+			),
+			'utf8'
+		)
+	);
+	if (dashboard.title !== '定开 SSO 监控' || !Array.isArray(dashboard.panels)) {
+		throw new Error(`${caseName}: SSO Grafana 看板无效`);
+	}
+	for (const obsolete of [
+		'ApplicationStartListener.java',
+		'ListenerConfig.java',
+		'SsoMetricsUtil.java'
+	]) {
+		if (files.some((fileName) => fileName.endsWith(obsolete))) {
+			throw new Error(`${caseName}: SSO 模板仍包含废弃文件 ${obsolete}`);
+		}
+	}
+}
+
 async function waitForGlobal(name) {
 	for (let attempt = 0; attempt < 100; attempt++) {
 		if (typeof globalThis[name] === 'function') {
@@ -376,6 +434,9 @@ try {
 			if ((baseName === 'gradlew' || /\.(sh|py)$/.test(baseName)) && (mode & 0o100) === 0) {
 				throw new Error(`${testCase.name}: 可执行脚本缺少执行权限: ${fileName}`);
 			}
+		}
+		if (testCase.ruleFileName === 'dk_sso') {
+			validateSsoProject(testCase.name, projectDirectory, files);
 		}
 		manifest.push({
 			...testCase,

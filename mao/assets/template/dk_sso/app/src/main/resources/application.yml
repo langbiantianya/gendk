@@ -1,5 +1,10 @@
 server:
   port: 8112                        # 单点登录服务端口
+
+spring:
+  config:
+    import: classpath:application-ssocommon.yml
+
 sensors:
   api:
     global: true
@@ -9,4 +14,6 @@ sensors:
     checkPassword: true            # 启用 SSO 后是否仍允许平台内账号密码登录
 #    defaultProjectName: "default" #登入用户进入的默认项目
   conf:
-    send_metrics: false             # 普通开发环境关闭；接入神策指标组件的环境再设为 true
+    product: sdd
+    module: sso
+    role: sso
