@@ -305,6 +305,7 @@ function wrapValues(values) {
 
 function validateSsoProject(caseName, projectDirectory, files) {
 	const requiredFiles = [
+		'.gitignore',
 		'ssocommon/src/main/java/com/sensorsdata/analytics/sso/metrics/SsoBizMetrics.java',
 		'ssocommon/src/main/java/com/sensorsdata/analytics/sso/metrics/HostsFileResolver.java',
 		'ssocommon/src/main/java/com/sensorsdata/analytics/sso/metrics/MultiNodePushgatewayExporter.java',
@@ -317,6 +318,13 @@ function validateSsoProject(caseName, projectDirectory, files) {
 	for (const fileName of requiredFiles) {
 		if (!files.includes(fileName)) {
 			throw new Error(`${caseName}: SSO 监控文件缺失: ${fileName}`);
+		}
+	}
+
+	const gitignore = readFileSync(join(projectDirectory, '.gitignore'), 'utf8');
+	for (const expected of ['build/', '.gradle', '*.log', 'dingkai/*.tar', 'dingkai/azul17']) {
+		if (!gitignore.includes(expected)) {
+			throw new Error(`${caseName}: SSO .gitignore 缺少 ${expected}`);
 		}
 	}
 
@@ -358,6 +366,29 @@ function validateSsoProject(caseName, projectDirectory, files) {
 		if (files.some((fileName) => fileName.endsWith(obsolete))) {
 			throw new Error(`${caseName}: SSO 模板仍包含废弃文件 ${obsolete}`);
 		}
+	}
+}
+
+function validateJdkModule(caseName, projectDirectory, jdkVersion) {
+	const componentPath =
+		'dingkai/construction_blueprint/blueprint_2_1/declarative_desc/dk_product_component.yaml.j2';
+	const component = readFileSync(join(projectDirectory, componentPath), 'utf8');
+	const moduleName =
+		jdkVersion === '17' || jdkVersion === '21' ? `azul${jdkVersion}` : undefined;
+
+	if (!moduleName) {
+		if (/^\s+azul\d+:/m.test(component)) {
+			throw new Error(`${caseName}: JDK 8 不应声明 JRE 模块`);
+		}
+		return;
+	}
+
+	const modulePattern = new RegExp(
+		`^    ${moduleName}:\\n      simple_module: True$`,
+		'm'
+	);
+	if (!modulePattern.test(component)) {
+		throw new Error(`${caseName}: 蓝图缺少 JRE 模块 ${moduleName}`);
 	}
 }
 
@@ -437,6 +468,9 @@ try {
 		}
 		if (testCase.ruleFileName === 'dk_sso') {
 			validateSsoProject(testCase.name, projectDirectory, files);
+		}
+		if (testCase.kind === 'gradle') {
+			validateJdkModule(testCase.name, projectDirectory, testCase.jdkVersion);
 		}
 		manifest.push({
 			...testCase,
