@@ -34,7 +34,7 @@ function baseValues(caseName) {
 	return {
 		ProjectName: `dk_validation_${caseName.replaceAll('-', '_')}`,
 		ModuleName: 'demo',
-		ServerPort: '19090',
+		ServerPort: '9750',
 		EnableNginx: 'true'
 	};
 }

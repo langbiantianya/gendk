@@ -28,7 +28,7 @@ test('Go/WASM 在渲染前后自行加载 process 与 render Hook', async () => 
 		data: {
 			ProjectName: { type: 'text', value: 'dk_test' },
 			ModuleName: { type: 'text', value: 'demo' },
-			ServerPort: { type: 'text', value: '19090' },
+			ServerPort: { type: 'text', value: '9750' },
 			JdkVersion: { type: 'text', value: '17' },
 			EnableNginx: { type: 'text', value: 'false' },
 			Libs: { type: 'text', value: ['Oracle JDBC Driver'] }
