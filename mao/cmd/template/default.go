@@ -65,6 +65,8 @@ func stringSlice(value any) []string {
 
 func javaVersion(value any) string {
 	switch stringValue(value) {
+	case "21", "JDK 21", "VERSION_21":
+		return "VERSION_21"
 	case "17", "JDK 17", "VERSION_17":
 		return "VERSION_17"
 	default:
@@ -73,10 +75,14 @@ func javaVersion(value any) string {
 }
 
 func javaVersionNumber(value any) string {
-	if javaVersion(value) == "VERSION_17" {
+	switch javaVersion(value) {
+	case "VERSION_21":
+		return "21"
+	case "VERSION_17":
 		return "17"
+	default:
+		return "8"
 	}
-	return "8"
 }
 
 func gradleDependencies(jdkVersion, selected any) string {

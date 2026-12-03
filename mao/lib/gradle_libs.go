@@ -20,7 +20,7 @@ var gradleLibsJDK8 = map[string]string{
 	"Oracle JDBC Driver":                   "com.oracle.database.jdbc:ojdbc8:23.9.0.25.07",
 }
 
-var gradleLibsJDK17 = map[string]string{
+var gradleLibsModern = map[string]string{
 	"Hutool All":                           "cn.hutool:hutool-all:5.8.40",
 	"Apache Commons IO":                    "commons-io:commons-io:2.20.0",
 	"Apache Commons Lang":                  "org.apache.commons:commons-lang3:3.19.0",
@@ -41,8 +41,9 @@ var gradleLibsJDK17 = map[string]string{
 // GradleDependencyBlock 将表单中选择的依赖转换为 build.gradle.kts 的依赖块。
 func GradleDependencyBlock(jdkVersion string, selected []string) string {
 	items := gradleLibsJDK8
-	if jdkVersion == "17" || jdkVersion == "VERSION_17" || jdkVersion == "JDK 17" {
-		items = gradleLibsJDK17
+	if jdkVersion == "17" || jdkVersion == "VERSION_17" || jdkVersion == "JDK 17" ||
+		jdkVersion == "21" || jdkVersion == "VERSION_21" || jdkVersion == "JDK 21" {
+		items = gradleLibsModern
 	}
 
 	var builder strings.Builder

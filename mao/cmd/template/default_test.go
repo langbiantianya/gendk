@@ -73,8 +73,8 @@ func zipFiles(t *testing.T, data []byte) map[string][]byte {
 
 func TestAllRulesGenerateZip(t *testing.T) {
 	allRules := rules.MaoRules.GetAllRules()
-	if len(allRules) != 9 {
-		t.Fatalf("规则数量为 %d，期望 9", len(allRules))
+	if len(allRules) != 10 {
+		t.Fatalf("规则数量为 %d，期望 10", len(allRules))
 	}
 
 	for _, rule := range allRules {
@@ -168,7 +168,7 @@ func TestSpringBootServerPortRendering(t *testing.T) {
 		"dingkai/construction_blueprint/blueprint_2_1/declarative_desc/dk_product_component.yaml.j2",
 	}
 
-	for _, ruleName := range []string{"java spring boot 2", "java spring boot 3"} {
+	for _, ruleName := range []string{"java spring boot 2", "java spring boot 3", "java spring boot 4"} {
 		t.Run(ruleName, func(t *testing.T) {
 			rule, err := rules.MaoRules.GetRules(ruleName)
 			if err != nil {
@@ -365,6 +365,80 @@ func TestSpringBootJdk17ConditionalPackaging(t *testing.T) {
 	}
 }
 
+func TestSpringBoot4JdkOptionsAndPackaging(t *testing.T) {
+	rule, err := rules.MaoRules.GetRules("java spring boot 4")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	jdkOptions := map[string]bool{}
+	for _, component := range rule.Components {
+		if component.Key != "JdkVersion" {
+			continue
+		}
+		for _, option := range component.Options {
+			jdkOptions[option.Value] = option.Default
+		}
+	}
+	if !jdkOptions["17"] {
+		t.Error("Spring Boot 4 应默认选择 JDK 17")
+	}
+	if _, ok := jdkOptions["21"]; !ok {
+		t.Error("Spring Boot 4 缺少 JDK 21 选项")
+	}
+
+	for _, jdkVersion := range []string{"17", "21"} {
+		t.Run("JDK"+jdkVersion, func(t *testing.T) {
+			data := sampleData(rule)
+			data["JdkVersion"] = jdkVersion
+			files := zipFiles(t, mustGenerate(t, NewTemplate(data, rule)))
+
+			build := string(files["build.gradle.kts"])
+			for _, expected := range []string{
+				`id("org.springframework.boot").version("4.2.0")`,
+				`implementation("org.springframework.boot:spring-boot-starter-webmvc")`,
+				`JavaLanguageVersion.of(` + jdkVersion + `)`,
+				`JavaVersion.VERSION_` + jdkVersion,
+				`tasks.register("downloadJre")`,
+				`tasks.register("打包")`,
+				`mysql-connector-j`,
+				`val jreVersion = "` + jdkVersion + `"`,
+				`azul${jreVersion}`,
+				`zulu${jreVersion}.tar.gz`,
+			} {
+				if !strings.Contains(build, expected) {
+					t.Errorf("Spring Boot 4 JDK %s 构建配置缺少 %q", jdkVersion, expected)
+				}
+			}
+			if jdkVersion == "21" && !strings.Contains(build, "zulu21.54.201-ca-jre21.0.13.1") {
+				t.Error("Spring Boot 4 JDK 21 缺少 Azul JRE 21 下载地址")
+			}
+			buildTarStart := strings.Index(build, `tasks.register<Tar>("buildTar")`)
+			if buildTarStart < 0 {
+				t.Fatal("Spring Boot 4 缺少 buildTar 任务")
+			}
+			buildTarEnd := strings.Index(build[buildTarStart:], "\n}")
+			if buildTarEnd < 0 {
+				t.Fatal("Spring Boot 4 buildTar 任务结构不正确")
+			}
+			buildTar := build[buildTarStart : buildTarStart+buildTarEnd]
+			if !strings.Contains(buildTar, `"downloadJre"`) {
+				t.Errorf("Spring Boot 4 JDK %s 的 buildTar 没有依赖 downloadJre", jdkVersion)
+			}
+
+			runScript := string(files["dingkai/demo/bin/run.sh"])
+			for _, expected := range []string{
+				`required_java_version=` + jdkVersion,
+				`azul` + jdkVersion,
+			} {
+				if !strings.Contains(runScript, expected) {
+					t.Errorf("Spring Boot 4 JDK %s 启动脚本缺少 %q", jdkVersion, expected)
+				}
+			}
+		})
+	}
+}
+
 func TestGeneratedSpringBootScriptsShellSyntax(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("bash 不可用，跳过启动脚本语法检查")
@@ -375,6 +449,33 @@ func TestGeneratedSpringBootScriptsShellSyntax(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, jdkVersion := range []string{"8", "17"} {
+		t.Run("JDK"+jdkVersion, func(t *testing.T) {
+			data := sampleData(rule)
+			data["JdkVersion"] = jdkVersion
+			files := zipFiles(t, mustGenerate(t, NewTemplate(data, rule)))
+			for _, scriptName := range []string{"run.sh", "start_web.sh"} {
+				scriptPath := filepath.Join(t.TempDir(), scriptName)
+				if err := os.WriteFile(scriptPath, files["dingkai/demo/bin/"+scriptName], 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if output, err := exec.Command("bash", "-n", scriptPath).CombinedOutput(); err != nil {
+					t.Fatalf("%s 语法错误: %v\n%s", scriptName, err, output)
+				}
+			}
+		})
+	}
+}
+
+func TestGeneratedSpringBoot4ScriptsShellSyntax(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash 不可用，跳过启动脚本语法检查")
+	}
+
+	rule, err := rules.MaoRules.GetRules("java spring boot 4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, jdkVersion := range []string{"17", "21"} {
 		t.Run("JDK"+jdkVersion, func(t *testing.T) {
 			data := sampleData(rule)
 			data["JdkVersion"] = jdkVersion
