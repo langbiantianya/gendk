@@ -13,6 +13,7 @@ func sampleData(rule rules.RuleData) map[string]any {
 	data := map[string]any{
 		"ProjectName": "dk_test",
 		"ModuleName":  "demo",
+		"ServerPort":  "19090",
 		"JdkVersion":  "17",
 		"EnableNginx": "true",
 		"Libs":        []string{"MySQL Connector/J"},
@@ -149,6 +150,83 @@ func TestConditionalNginxAndGeneratedFiles(t *testing.T) {
 	product := string(ssoFiles["dingkai/construction_blueprint/blueprint_2_1/declarative_desc/dk_product_component.yaml.j2"])
 	if !strings.Contains(product, "name: dk_test") || !strings.Contains(product, "program/dk_test/sso/bin/run.sh") {
 		t.Errorf("产品组件没有使用输入的项目名称:\n%s", product)
+	}
+}
+
+func TestSpringBootServerPortRendering(t *testing.T) {
+	configPaths := []string{
+		"src/main/resources/application.yaml",
+		"src/main/resources/application-dev.yaml",
+		"src/main/resources/application-prod.yaml",
+		"src/main/resources/application-test.yaml",
+		"dingkai/construction_blueprint/blueprint_2_1/config.yaml",
+		"dingkai/construction_blueprint/blueprint_2_1/declarative_desc/dk_product_component.yaml.j2",
+	}
+
+	for _, ruleName := range []string{"java spring boot 2", "java spring boot 3"} {
+		t.Run(ruleName, func(t *testing.T) {
+			rule, err := rules.MaoRules.GetRules(ruleName)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files := zipFiles(t, mustGenerate(t, NewTemplate(sampleData(rule), rule)))
+
+			for _, configPath := range configPaths {
+				config, ok := files[configPath]
+				if !ok {
+					t.Fatalf("缺少配置或蓝图文件: %s", configPath)
+				}
+				if !strings.Contains(string(config), "port: 19090") {
+					t.Errorf("%s 没有使用输入的端口:\n%s", configPath, config)
+				}
+			}
+
+			for name, content := range files {
+				if !strings.HasPrefix(name, "dingkai/") {
+					continue
+				}
+				for _, oldPort := range []string{"9783", "8112", "9701"} {
+					if strings.Contains(string(content), oldPort) {
+						t.Errorf("%s 仍包含旧端口 %s", name, oldPort)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestGoWebServerPortRendering(t *testing.T) {
+	rule, err := rules.MaoRules.GetRules("go gin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := zipFiles(t, mustGenerate(t, NewTemplate(sampleData(rule), rule)))
+	configPaths := []string{
+		"application.toml",
+		"config/config.go",
+		"dingkai/construction_blueprint/blueprint_2_1/config.yaml",
+		"dingkai/construction_blueprint/blueprint_2_1/declarative_desc/dk_product_component.yaml.j2",
+	}
+
+	for _, configPath := range configPaths {
+		config, ok := files[configPath]
+		if !ok {
+			t.Fatalf("缺少配置或蓝图文件: %s", configPath)
+		}
+		if !strings.Contains(string(config), "19090") {
+			t.Errorf("%s 没有使用输入的端口:\n%s", configPath, config)
+		}
+	}
+
+	for name, content := range files {
+		if !strings.HasPrefix(name, "dingkai/") {
+			continue
+		}
+		for _, oldPort := range []string{"9730", "9783", "8112", "9701"} {
+			if strings.Contains(string(content), oldPort) {
+				t.Errorf("%s 仍包含旧端口 %s", name, oldPort)
+			}
+		}
 	}
 }
 

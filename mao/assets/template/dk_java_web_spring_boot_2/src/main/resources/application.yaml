@@ -4,4 +4,4 @@ spring:
     version: 1.0
     description: 定开web模块
 server:
-  port: 9783
+  port: {{.ServerPort}}

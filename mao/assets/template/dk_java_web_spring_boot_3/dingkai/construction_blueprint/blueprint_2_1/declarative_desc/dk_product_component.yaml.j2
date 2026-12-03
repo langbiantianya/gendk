@@ -33,7 +33,7 @@ spec:
                 method:
                   port:
                     process_keyword: '{{.ModuleName}}_server'  # 进程关键字
-                    port: 9783
+                    port: {{.ServerPort}}
                 period: 60 # 探活间隔
                 retry_interval: 0
                 timeout: 10

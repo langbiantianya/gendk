@@ -172,7 +172,7 @@ func init() {
 		Conf.Server.Host = "0.0.0.0"
 	}
 	if Conf.Server.Port == 0 {
-		Conf.Server.Port = 8080
+		Conf.Server.Port = {{.ServerPort}}
 	}
 	if Conf.Server.Mode == "" {
 		Conf.Server.Mode = gin.DebugMode

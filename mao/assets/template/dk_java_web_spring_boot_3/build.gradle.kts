@@ -1,6 +1,6 @@
 
 plugins {
-    id("org.springframework.boot").version("3.5.6")
+    id("org.springframework.boot").version("3.5.16")
     id("io.spring.dependency-management").version("1.1.7")
     id("java")
     kotlin("jvm") version "2.2.20"
@@ -94,7 +94,7 @@ tasks.getByName<Jar>("jar") {
         attributes(
             "Manifest-Version" to "1.0",
             "Main-Class" to "com.sensorsdata.Main",
-            "Spring-Boot-Version" to "3.5.0",
+            "Spring-Boot-Version" to "3.5.16",
             "Class-Path" to configurations.runtimeClasspath.get()
                 .filter { it.name.endsWith(".jar") }
                 .map { "lib/${it.name}" }

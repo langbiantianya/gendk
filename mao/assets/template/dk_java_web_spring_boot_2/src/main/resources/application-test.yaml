@@ -1,2 +1,2 @@
 server:
-  port: 9783
+  port: {{.ServerPort}}
