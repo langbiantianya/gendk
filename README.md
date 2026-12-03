@@ -21,21 +21,13 @@ product/deliver.yml@general-utilities/share-cicd
 
 ## 关于java 17
 
-sa版本是新版本且对于某些有漏洞扫描的客户无法通过升级依赖修复漏洞，或者单纯不想用java 1.8都可以使用。  
-选择jdk17后已经支持自动获取jdk17的路径了，如果获取失败可以使用如下方式。  
+sa版本是3.x.x开始套餐开始提供jdk17,或者某些有漏洞扫描的客户无法通过升级兼容jdk1.8依赖修复漏洞，或者单纯不想用java 1.8都可以使用。
 
 ### 查找jdk17并使用
 
 1. 使用`which java`查看Java运行时的目录，再同级目录中有个java17的目录。
 2. 修改`dingkai/dk_segment_push_shulex_manager/bin/run.sh`在`source /home/sa_cluster/.bash_profile`之后添加上一步获取到的路径设为`JAVA_HOME`并加上`export PATH=$JAVA_HOME/bin:$PATH`
 
-## 关于koltin
-
-多提供一种选择，目前仅有dingkai web模板
-
-## 关于glang
-
-可以尝鲜试用下，目前仅有dingkai web模板
 
 ## 如何编译
 
