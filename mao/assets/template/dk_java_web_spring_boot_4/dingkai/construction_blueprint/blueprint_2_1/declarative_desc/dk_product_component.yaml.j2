@@ -49,3 +49,7 @@ spec:
                 retry_interval: 0
                 retry_times: 3
                 timeout: 60
+{{ if or (eq .JdkVersionNumber "17") (eq .JdkVersionNumber "21") }}
+    azul{{.JdkVersionNumber}}:
+      simple_module: True
+{{ end }}

@@ -87,6 +87,21 @@ func zipFiles(t *testing.T, data []byte) map[string][]byte {
 	return files
 }
 
+func assertJreModule(t *testing.T, files map[string][]byte, moduleName string) {
+	t.Helper()
+	component := string(files["dingkai/construction_blueprint/blueprint_2_1/declarative_desc/dk_product_component.yaml.j2"])
+	if moduleName == "" {
+		if strings.Contains(component, "azul17:") || strings.Contains(component, "azul21:") {
+			t.Errorf("JDK 8 不应声明 JRE 模块:\n%s", component)
+		}
+		return
+	}
+	expected := "    " + moduleName + ":\n      simple_module: True"
+	if !strings.Contains(component, expected) {
+		t.Errorf("蓝图缺少 JRE 模块 %s:\n%s", moduleName, component)
+	}
+}
+
 func TestAllRulesGenerateZip(t *testing.T) {
 	allRules := rules.MaoRules.GetAllRules()
 	if len(allRules) != 10 {
@@ -208,6 +223,7 @@ func TestConditionalNginxAndGeneratedFiles(t *testing.T) {
 	if !strings.Contains(product, "name: dk_test") || !strings.Contains(product, "program/dk_test/sso/bin/run.sh") {
 		t.Errorf("产品组件没有使用输入的项目名称:\n%s", product)
 	}
+	assertJreModule(t, ssoFiles, "azul17")
 
 	appConfig := string(ssoFiles["app/src/main/resources/application.yml"])
 	for _, expected := range []string{
@@ -235,6 +251,22 @@ func TestConditionalNginxAndGeneratedFiles(t *testing.T) {
 	} {
 		if !strings.Contains(commonConfig, expected) {
 			t.Errorf("SSO 多节点监控配置缺少 %q:\n%s", expected, commonConfig)
+		}
+	}
+
+	gitignore, ok := ssoFiles[".gitignore"]
+	if !ok {
+		t.Fatal("SSO 项目缺少 .gitignore")
+	}
+	for _, expected := range []string{
+		"build/",
+		".gradle",
+		"*.log",
+		"dingkai/*.tar",
+		"dingkai/azul17",
+	} {
+		if !strings.Contains(string(gitignore), expected) {
+			t.Errorf("SSO .gitignore 缺少 %q:\n%s", expected, gitignore)
 		}
 	}
 }
@@ -385,6 +417,7 @@ func TestSpringBootJdk17ConditionalPackaging(t *testing.T) {
 			if strings.Contains(buildScript, "downloadJre") {
 				t.Error("JDK 8 不应生成 JDK17 下载任务")
 			}
+			assertJreModule(t, jdk8Files, "")
 			if !strings.Contains(buildScript, `tasks.register("打包")`) {
 				t.Error("定开打包任务没有生成")
 			}
@@ -406,6 +439,7 @@ func TestSpringBootJdk17ConditionalPackaging(t *testing.T) {
 			if !strings.Contains(buildScript, `tasks.register("downloadJre")`) {
 				t.Error("JDK 17 没有生成 JRE 下载任务")
 			}
+			assertJreModule(t, jdk17Files, "azul17")
 			if testCase.name == "spring boot 2 数据上报" {
 				buildSrc := string(jdk17Files["buildSrc/build.gradle.kts"])
 				if !strings.Contains(buildSrc, "jvmToolchain(17)") {
@@ -439,6 +473,7 @@ func TestSpringBootJdk17ConditionalPackaging(t *testing.T) {
 			if !strings.Contains(buildScript, `tasks.register("downloadJre")`) {
 				t.Error("Spring Boot 3 没有生成 JRE 下载任务")
 			}
+			assertJreModule(t, files, "azul17")
 			if !strings.Contains(buildScript, `tasks.register("打包")`) {
 				t.Error("Spring Boot 3 没有生成定开打包任务")
 			}
@@ -506,6 +541,7 @@ func TestSpringBoot4JdkOptionsAndPackaging(t *testing.T) {
 			if !strings.Contains(buildTar, `"downloadJre"`) {
 				t.Errorf("Spring Boot 4 JDK %s 的 buildTar 没有依赖 downloadJre", jdkVersion)
 			}
+			assertJreModule(t, files, "azul"+jdkVersion)
 
 			runScript := string(files["dingkai/demo/bin/run.sh"])
 			for _, expected := range []string{
