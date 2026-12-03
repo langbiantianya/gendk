@@ -1,8 +1,9 @@
-#!/bin/sh
+#!/usr/bin/env bash
 
-BASEDIR=$(cd $(dirname "$0")/../ && pwd)
+BASEDIR=$(cd "$(dirname "$0")/../" && pwd)
 
-export PROFILE_ACTIVE="prod"
+# run.sh 根据当前主机在 config.yaml 中匹配到的环境键；找不到时回退 prod。
+export PROFILE_ACTIVE="${ACTIVITE_PROFILE:-prod}"
 
 # 定义应用名称作为进程关键字
 APP_NAME="{{.ModuleName}}_server"
@@ -18,4 +19,4 @@ if [ ! -f "$BIN_PATH" ]; then
 fi
 
 # 启动应用，通过环境变量和命令行参数添加标识
-exec $BIN_PATH -app="$APP_NAME" APP_KEYWORD="$APP_NAME"
+exec "$BIN_PATH" -app="$APP_NAME" APP_KEYWORD="$APP_NAME"

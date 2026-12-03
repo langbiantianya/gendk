@@ -43,8 +43,7 @@
             "type": "select",
             "key": "JdkVersion",
             "options": [
-                { "label": "JDK 1.8", "value": "8", "default": true },
-                { "label": "JDK 17", "value": "17" }
+                { "label": "JDK 17", "value": "17", "default": true }
             ],
             "validate": { "required": true }
         },

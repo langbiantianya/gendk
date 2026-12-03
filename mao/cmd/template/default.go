@@ -249,6 +249,10 @@ func (t DefaultTemplate) applyPathRule(relPath string, data map[string]any) (str
 		if !conditionMatches(pathRule, data) {
 			return "", false, nil
 		}
+		// 只带 whenKey/whenValues 的规则用于过滤路径，命中条件后保留原路径。
+		if pathRule.Target == "" && pathRule.ValueKey == "" {
+			continue
+		}
 		replacement := pathRule.Target
 		if pathRule.ValueKey != "" {
 			replacement = stringValue(data[pathRule.ValueKey])

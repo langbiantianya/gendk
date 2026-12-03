@@ -5,6 +5,9 @@ import (
 	"bytes"
 	"io"
 	"mao/cmd/rules"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -24,7 +27,6 @@ func sampleData(rule rules.RuleData) map[string]any {
 		data["EnableNginx"] = "false"
 	case "dk_go_web":
 		delete(data, "JdkVersion")
-		delete(data, "EnableNginx")
 		delete(data, "Libs")
 	case "dk_segment_plugin":
 		data = map[string]any{
@@ -125,6 +127,9 @@ func TestConditionalNginxAndGeneratedFiles(t *testing.T) {
 
 	data["EnableNginx"] = "true"
 	withNginx := zipFiles(t, mustGenerate(t, NewTemplate(data, javaRule)))
+	if _, ok := withNginx["dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_dk_test-api-backend-conf.j2"]; !ok {
+		t.Error("启用 nginx 后蓝图路径不正确")
+	}
 	build := string(withNginx["build.gradle.kts"])
 	if !strings.Contains(build, "JavaVersion.VERSION_17") || !strings.Contains(build, "JavaLanguageVersion.of(17)") {
 		t.Fatalf("JDK 17 没有写入 build.gradle.kts:\n%s", build)
@@ -218,6 +223,16 @@ func TestGoWebServerPortRendering(t *testing.T) {
 		}
 	}
 
+	runScript := string(files["dingkai/demo/bin/run.sh"])
+	startScript := string(files["dingkai/demo/bin/start_web.sh"])
+	if !strings.Contains(runScript, `config_file="${DINGKAI_BASE}/program/${PRODUCT_NAME}`) ||
+		!strings.Contains(runScript, `export ACTIVITE_PROFILE="${activite_profile}"`) {
+		t.Error("Go Web 启动脚本没有动态识别部署 Profile")
+	}
+	if !strings.Contains(startScript, `export PROFILE_ACTIVE="${ACTIVITE_PROFILE:-prod}"`) {
+		t.Error("Go Web 启动脚本没有将动态 Profile 传给 PROFILE_ACTIVE")
+	}
+
 	for name, content := range files {
 		if !strings.HasPrefix(name, "dingkai/") {
 			continue
@@ -226,6 +241,174 @@ func TestGoWebServerPortRendering(t *testing.T) {
 			if strings.Contains(string(content), oldPort) {
 				t.Errorf("%s 仍包含旧端口 %s", name, oldPort)
 			}
+		}
+	}
+}
+
+func TestGoWebNginxRendering(t *testing.T) {
+	rule, err := rules.MaoRules.GetRules("go gin")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	withoutNginxData := sampleData(rule)
+	withoutNginxData["EnableNginx"] = "false"
+	withoutNginx := zipFiles(t, mustGenerate(t, NewTemplate(withoutNginxData, rule)))
+	for name := range withoutNginx {
+		if strings.Contains(name, "blueprint_2_1/data/template/nginx") {
+			t.Fatalf("关闭 nginx 后仍生成文件: %s", name)
+		}
+	}
+
+	withNginxData := sampleData(rule)
+	withNginxData["EnableNginx"] = "true"
+	withNginx := zipFiles(t, mustGenerate(t, NewTemplate(withNginxData, rule)))
+	upstream := string(withNginx["dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_dk_test-api-backend-conf.j2"])
+	location := string(withNginx["dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_dk_test-nginx-conf.j2"])
+	if !strings.Contains(upstream, "upstream demo") || !strings.Contains(upstream, "{{hosts}}") {
+		t.Errorf("Go Web nginx upstream 配置不正确:\n%s", upstream)
+	}
+	if !strings.Contains(location, "location ^~ /api/demo/") ||
+		!strings.Contains(location, "proxy_pass http://demo/api/v1/") {
+		t.Errorf("Go Web nginx location 配置不正确:\n%s", location)
+	}
+	if _, ok := withNginx["dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_dk_test.py"]; !ok {
+		t.Error("Go Web 没有生成 nginx 动态上游脚本")
+	}
+}
+
+func TestSpringBootJdk17ConditionalPackaging(t *testing.T) {
+	boot2Cases := []struct {
+		name      string
+		buildFile string
+	}{
+		{name: "java spring boot 2", buildFile: "build.gradle.kts"},
+		{name: "spring boot 2 分群推送服务", buildFile: "build.gradle.kts"},
+		{name: "spring boot 2 数据上报", buildFile: "app/build.gradle.kts"},
+	}
+	for _, testCase := range boot2Cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			rule, err := rules.MaoRules.GetRules(testCase.name)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			jdk8Data := sampleData(rule)
+			jdk8Data["JdkVersion"] = "8"
+			jdk8Files := zipFiles(t, mustGenerate(t, NewTemplate(jdk8Data, rule)))
+			runScript := string(jdk8Files["dingkai/demo/bin/run.sh"])
+			buildScript := string(jdk8Files[testCase.buildFile])
+			if strings.Contains(runScript, "java_version=") {
+				t.Error("JDK 8 不应生成 JDK 版本判断")
+			}
+			if strings.Contains(buildScript, "downloadJre") {
+				t.Error("JDK 8 不应生成 JDK17 下载任务")
+			}
+			if !strings.Contains(buildScript, `tasks.register("打包")`) {
+				t.Error("定开打包任务没有生成")
+			}
+			if testCase.name == "spring boot 2 数据上报" {
+				buildSrc := string(jdk8Files["buildSrc/build.gradle.kts"])
+				if !strings.Contains(buildSrc, "jvmToolchain(8)") {
+					t.Error("数据上报 JDK 8 没有写入 buildSrc toolchain")
+				}
+			}
+
+			jdk17Data := sampleData(rule)
+			jdk17Data["JdkVersion"] = "17"
+			jdk17Files := zipFiles(t, mustGenerate(t, NewTemplate(jdk17Data, rule)))
+			runScript = string(jdk17Files["dingkai/demo/bin/run.sh"])
+			buildScript = string(jdk17Files[testCase.buildFile])
+			if !strings.Contains(runScript, "java_version=") || !strings.Contains(runScript, "azul17") {
+				t.Error("JDK 17 没有生成 JDK 版本判断和随包路径")
+			}
+			if !strings.Contains(buildScript, `tasks.register("downloadJre")`) {
+				t.Error("JDK 17 没有生成 JRE 下载任务")
+			}
+			if testCase.name == "spring boot 2 数据上报" {
+				buildSrc := string(jdk17Files["buildSrc/build.gradle.kts"])
+				if !strings.Contains(buildSrc, "jvmToolchain(17)") {
+					t.Error("数据上报 JDK 17 没有写入 buildSrc toolchain")
+				}
+			}
+		})
+	}
+
+	for _, ruleName := range []string{"java spring boot 3", "spring boot 3 分群推送服务"} {
+		t.Run(ruleName, func(t *testing.T) {
+			rule, err := rules.MaoRules.GetRules(ruleName)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, component := range rule.Components {
+				if component.Key != "JdkVersion" {
+					continue
+				}
+				if len(component.Options) != 1 || component.Options[0].Value != "17" {
+					t.Fatalf("Spring Boot 3 的 JDK 选项应固定为 17: %#v", component.Options)
+				}
+			}
+
+			files := zipFiles(t, mustGenerate(t, NewTemplate(sampleData(rule), rule)))
+			runScript := string(files["dingkai/demo/bin/run.sh"])
+			buildScript := string(files["build.gradle.kts"])
+			if !strings.Contains(runScript, "java_version=") || !strings.Contains(runScript, "azul17") {
+				t.Error("Spring Boot 3 没有生成 JDK17 版本判断")
+			}
+			if !strings.Contains(buildScript, `tasks.register("downloadJre")`) {
+				t.Error("Spring Boot 3 没有生成 JRE 下载任务")
+			}
+			if !strings.Contains(buildScript, `tasks.register("打包")`) {
+				t.Error("Spring Boot 3 没有生成定开打包任务")
+			}
+		})
+	}
+}
+
+func TestGeneratedSpringBootScriptsShellSyntax(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash 不可用，跳过启动脚本语法检查")
+	}
+
+	rule, err := rules.MaoRules.GetRules("java spring boot 2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, jdkVersion := range []string{"8", "17"} {
+		t.Run("JDK"+jdkVersion, func(t *testing.T) {
+			data := sampleData(rule)
+			data["JdkVersion"] = jdkVersion
+			files := zipFiles(t, mustGenerate(t, NewTemplate(data, rule)))
+			for _, scriptName := range []string{"run.sh", "start_web.sh"} {
+				scriptPath := filepath.Join(t.TempDir(), scriptName)
+				if err := os.WriteFile(scriptPath, files["dingkai/demo/bin/"+scriptName], 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if output, err := exec.Command("bash", "-n", scriptPath).CombinedOutput(); err != nil {
+					t.Fatalf("%s 语法错误: %v\n%s", scriptName, err, output)
+				}
+			}
+		})
+	}
+}
+
+func TestGeneratedGoWebScriptsShellSyntax(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash 不可用，跳过启动脚本语法检查")
+	}
+
+	rule, err := rules.MaoRules.GetRules("go gin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := zipFiles(t, mustGenerate(t, NewTemplate(sampleData(rule), rule)))
+	for _, scriptName := range []string{"run.sh", "start_web.sh"} {
+		scriptPath := filepath.Join(t.TempDir(), scriptName)
+		if err := os.WriteFile(scriptPath, files["dingkai/demo/bin/"+scriptName], 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if output, err := exec.Command("bash", "-n", scriptPath).CombinedOutput(); err != nil {
+			t.Fatalf("%s 语法错误: %v\n%s", scriptName, err, output)
 		}
 	}
 }

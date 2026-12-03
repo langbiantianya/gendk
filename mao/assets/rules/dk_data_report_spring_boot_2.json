@@ -3,6 +3,10 @@
     "name": "spring boot 2 数据上报",
     "group": "数据上报",
     "outputName": "{{.ProjectName}}.zip",
+    "derived": [
+        { "key": "JdkVersion", "template": "{{ javaVersion .JdkVersion }}" },
+        { "key": "JdkVersionNumber", "template": "{{ javaVersionNumber .JdkVersion }}" }
+    ],
     "components": [
         {
             "label": "项目名称",
@@ -16,6 +20,17 @@
             "tips": "demo_data_report",
             "type": "text",
             "key": "ModuleName",
+            "validate": { "required": true }
+        },
+        {
+            "label": "Java 版本",
+            "tips": "Java version",
+            "type": "select",
+            "key": "JdkVersion",
+            "options": [
+                { "label": "JDK 1.8", "value": "8", "default": true },
+                { "label": "JDK 17", "value": "17" }
+            ],
             "validate": { "required": true }
         },
         {
@@ -33,6 +48,9 @@
     "variable": [
         { "filePath": "README.md", "type": "text" },
         { "filePath": "settings.gradle.kts", "type": "text" },
+        { "filePath": "buildSrc/build.gradle.kts", "type": "text" },
+        { "filePath": "buildSrc/src/main/kotlin/kotlin-jvm.gradle.kts", "type": "text" },
+        { "filePath": "app/build.gradle.kts", "type": "text" },
         { "filePath": "app/src/main/resources/application.yaml", "type": "text" },
         { "filePath": "dingkai/moduleName/bin/run.sh", "type": "text" },
         { "filePath": "dingkai/moduleName/bin/start_web.sh", "type": "text" },

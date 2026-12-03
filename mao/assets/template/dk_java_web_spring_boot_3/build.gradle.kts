@@ -1,4 +1,8 @@
 
+import java.io.FileOutputStream
+import java.net.URI
+import java.util.zip.GZIPOutputStream
+
 plugins {
     id("org.springframework.boot").version("3.5.16")
     id("io.spring.dependency-management").version("1.1.7")
@@ -116,4 +120,100 @@ tasks.getByName<Jar>("jar") {
         "templates/**"
     )
 
+}
+
+val dingkaiRoot = file("dingkai").takeIf { it.exists() } ?: file("../dingkai")
+val packageOutputDir = dingkaiRoot.parentFile.resolve("output")
+
+{{ if eq .JdkVersionNumber "17" }}
+tasks.register("downloadJre") {
+    group = "定开"
+    doLast {
+        val jreDir = dingkaiRoot.resolve("azul17")
+        val jreUrl = "https://cdn.azul.com/zulu/bin/zulu17.68.17-ca-jre17.0.20-linux_x64.tar.gz"
+        val targetFile = layout.buildDirectory.file("zulu17.tar.gz").get().asFile
+        val javaBin = jreDir.resolve("bin/java")
+
+        if (!javaBin.exists()) {
+            if (jreDir.exists()) {
+                println("JRE in ${jreDir} is incomplete or has a wrong layout, re-installing...")
+                delete(jreDir)
+            }
+            if (!targetFile.exists()) {
+                println("Downloading JRE from ${jreUrl}...")
+                targetFile.parentFile.mkdirs()
+                targetFile.writeBytes(URI(jreUrl).toURL().readBytes())
+            }
+
+            val extractDir = layout.buildDirectory.dir("jre-extract").get().asFile
+            delete(extractDir)
+            copy {
+                from(tarTree(resources.gzip(targetFile)))
+                into(extractDir)
+            }
+            val innerDir = extractDir.listFiles()?.firstOrNull { it.isDirectory }
+            if (innerDir == null || !innerDir.resolve("bin/java").exists()) {
+                throw GradleException("解压 ${targetFile} 失败，未找到 bin/java，请检查压缩包结构")
+            }
+            copy {
+                from(innerDir)
+                into(jreDir)
+            }
+            delete(extractDir)
+            println("JRE installed to ${jreDir}")
+        } else {
+            println("JRE already installed to ${jreDir}, skipping download.")
+        }
+    }
+}
+{{ end }}
+
+tasks.register("convertLineEndings") {
+    group = "定开"
+    doLast {
+        val binDir = dingkaiRoot.resolve(rootProject.name).resolve("bin")
+        if (binDir.exists()) {
+            binDir.listFiles()?.filter { it.extension in listOf("sh", "bash") }?.forEach { script ->
+                val content = script.readText().replace("\r\n", "\n").replace("\r", "\n")
+                script.writeText(content)
+                println("Converted line endings for: ${script.name}")
+            }
+        }
+    }
+}
+
+tasks.register<Tar>("buildTar") {
+    dependsOn(
+        "build",
+        "copyBuildJar",
+        "copyDependencies",
+        "copyResources"{{ if eq .JdkVersionNumber "17" }},
+        "downloadJre"{{ end }}
+    )
+    group = "定开"
+    archiveExtension.set("tar")
+    archiveFileName.set("${rootProject.name}.tar")
+    destinationDirectory.set(packageOutputDir)
+    from(dingkaiRoot) {
+        exclude("**/.DS_Store")
+    }
+    includeEmptyDirs = false
+}
+
+tasks.register("打包") {
+    group = "定开"
+    dependsOn("convertLineEndings", "buildTar")
+    doLast {
+        packageOutputDir.mkdirs()
+        val tarFile = packageOutputDir.resolve("${rootProject.name}.tar")
+        val gzFile = packageOutputDir.resolve("${rootProject.name}.tar.gz")
+        if (gzFile.exists()) {
+            gzFile.delete()
+        }
+        GZIPOutputStream(FileOutputStream(gzFile)).use { gzipOut ->
+            tarFile.inputStream().use { it.copyTo(gzipOut) }
+        }
+        tarFile.delete()
+        println("Packaged to: ${gzFile.absolutePath}")
+    }
 }

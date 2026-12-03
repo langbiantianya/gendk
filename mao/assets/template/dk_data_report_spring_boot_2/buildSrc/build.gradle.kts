@@ -6,15 +6,15 @@ plugins {
 }
 
 kotlin {
-    jvmToolchain(8)
+    jvmToolchain({{.JdkVersionNumber}})
 }
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(8)
+        languageVersion = JavaLanguageVersion.of({{.JdkVersionNumber}})
     }
-    targetCompatibility = JavaVersion.VERSION_1_8
-    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.{{.JdkVersion}}
+    sourceCompatibility = JavaVersion.{{.JdkVersion}}
 }
 
 

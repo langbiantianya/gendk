@@ -31,6 +31,17 @@
                     "message": "请输入 1-65535 之间的端口号"
                 }
             }
+        },
+        {
+            "label": "nginx渲染模板",
+            "tips": "是否生成 nginx 蓝图文件",
+            "type": "select",
+            "key": "EnableNginx",
+            "options": [
+                { "label": "是", "value": "true" },
+                { "label": "否", "value": "false", "default": true }
+            ],
+            "validate": { "required": true }
         }
     ],
     "variable": [
@@ -46,12 +57,17 @@
         { "filePath": "dingkai/moduleName/bin/run.sh", "type": "text" },
         { "filePath": "dingkai/moduleName/bin/start_web.sh", "type": "text" },
         { "filePath": "dingkai/construction_blueprint/blueprint_2_1/config.yaml", "type": "text" },
-        { "filePath": "dingkai/construction_blueprint/blueprint_2_1/declarative_desc/dk_product_component.yaml.j2", "type": "text" }
+        { "filePath": "dingkai/construction_blueprint/blueprint_2_1/declarative_desc/dk_product_component.yaml.j2", "type": "text" },
+        { "filePath": "dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_ProjectName-api-backend-conf.j2", "type": "text" },
+        { "filePath": "dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_ProjectName-nginx-conf.j2", "type": "text" },
+        { "filePath": "dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_ProjectName.py", "type": "text" }
     ],
     "path": [
         { "source": "moduleName", "valueKey": "ModuleName" },
+        { "source": "ProjectName", "valueKey": "ProjectName" },
         { "source": "gosss.mod", "target": "go.mod" },
         { "source": "vscode", "target": ".vscode" },
-        { "source": "gitignore", "target": ".gitignore" }
+        { "source": "gitignore", "target": ".gitignore" },
+        { "source": "blueprint_2_1/data/template/nginx", "whenKey": "EnableNginx", "whenValues": ["true"] }
     ]
 }
