@@ -2,11 +2,6 @@
     "version": 1,
     "name": "java spring boot 4",
     "group": "定开web",
-    "derived": [
-        { "key": "JdkVersion", "template": "{{ javaVersion .JdkVersion }}" },
-        { "key": "JdkVersionNumber", "template": "{{ javaVersionNumber .JdkVersion }}" },
-        { "key": "Libs", "template": "{{ gradleDependencies .JdkVersion .Libs }}" }
-    ],
     "outputName": "{{.ProjectName}}.zip",
     "components": [
         {

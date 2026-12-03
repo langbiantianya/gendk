@@ -1,0 +1,394 @@
+import { spawnSync } from 'node:child_process';
+import {
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	readdirSync,
+	rmSync,
+	statSync,
+	writeFileSync
+} from 'node:fs';
+import { join } from 'node:path';
+
+import Go from '../src/lib/wsam/wasm_exec.js';
+
+const rulesDirectory = new URL('../mao/assets/rules/', import.meta.url);
+const wasmPath = new URL('../static/wasm/app.wasm', import.meta.url);
+const outputDirectory = '/tmp/gendk-template-validation';
+
+const ruleFiles = readdirSync(rulesDirectory)
+	.filter((fileName) => fileName.endsWith('.json'))
+	.sort();
+const rules = new Map(
+	ruleFiles.map((fileName) => [
+		fileName.replace(/\.json$/, ''),
+		JSON.parse(readFileSync(new URL(fileName, rulesDirectory), 'utf8'))
+	])
+);
+
+function text(value) {
+	return { type: 'text', value };
+}
+
+function baseValues(caseName) {
+	return {
+		ProjectName: `dk_validation_${caseName.replaceAll('-', '_')}`,
+		ModuleName: 'demo',
+		ServerPort: '19090',
+		EnableNginx: 'true'
+	};
+}
+
+function javaValues(caseName, jdkVersion) {
+	return {
+		...baseValues(caseName),
+		JdkVersion: jdkVersion,
+		Libs: ['MySQL Connector/J', 'Microsoft JDBC Driver For SQL Server', 'Oracle JDBC Driver']
+	};
+}
+
+function segmentValues(caseName, jdkVersion) {
+	return {
+		ProjectName: `dk_validation_${caseName.replaceAll('-', '_')}`,
+		ModuleName: 'demo',
+		JdkVersion: jdkVersion,
+		Libs: ['MySQL Connector/J', 'Microsoft JDBC Driver For SQL Server', 'Oracle JDBC Driver']
+	};
+}
+
+function ssoValues(caseName, provider, protocol, extra = {}) {
+	return {
+		ProjectName: `dk_validation_${caseName.replaceAll('-', '_')}`,
+		SSOProvider: provider,
+		SSOProtocol: protocol,
+		SSOPublicBaseURL: 'https://sso.example.com/',
+		...extra
+	};
+}
+
+const cases = [
+	{
+		name: 'data-report-jdk8',
+		ruleFileName: 'dk_data_report_spring_boot_2',
+		kind: 'gradle',
+		jdkVersion: '8',
+		values: {
+			ProjectName: 'dk_validation_data_report_jdk8',
+			ModuleName: 'demo',
+			JdkVersion: '8',
+			EnableNginx: 'true'
+		}
+	},
+	{
+		name: 'data-report-jdk17',
+		ruleFileName: 'dk_data_report_spring_boot_2',
+		kind: 'gradle',
+		jdkVersion: '17',
+		values: {
+			ProjectName: 'dk_validation_data_report_jdk17',
+			ModuleName: 'demo',
+			JdkVersion: '17',
+			EnableNginx: 'true'
+		}
+	},
+	{
+		name: 'go-gin',
+		ruleFileName: 'dk_go_web',
+		kind: 'go',
+		values: baseValues('go-gin')
+	},
+	{
+		name: 'java2-jdk8',
+		ruleFileName: 'dk_java_web_spring_boot_2',
+		kind: 'gradle',
+		jdkVersion: '8',
+		values: javaValues('java2-jdk8', '8')
+	},
+	{
+		name: 'java2-jdk17',
+		ruleFileName: 'dk_java_web_spring_boot_2',
+		kind: 'gradle',
+		jdkVersion: '17',
+		values: javaValues('java2-jdk17', '17')
+	},
+	{
+		name: 'java3-jdk17',
+		ruleFileName: 'dk_java_web_spring_boot_3',
+		kind: 'gradle',
+		jdkVersion: '17',
+		values: javaValues('java3-jdk17', '17')
+	},
+	{
+		name: 'java4-jdk17',
+		ruleFileName: 'dk_java_web_spring_boot_4',
+		kind: 'gradle',
+		jdkVersion: '17',
+		values: javaValues('java4-jdk17', '17')
+	},
+	{
+		name: 'java4-jdk21',
+		ruleFileName: 'dk_java_web_spring_boot_4',
+		kind: 'gradle',
+		jdkVersion: '21',
+		values: javaValues('java4-jdk21', '21')
+	},
+	{
+		name: 'segment2-jdk8',
+		ruleFileName: 'dk_segment_manager_spring_boot_2',
+		kind: 'gradle',
+		jdkVersion: '8',
+		values: segmentValues('segment2-jdk8', '8')
+	},
+	{
+		name: 'segment2-jdk17',
+		ruleFileName: 'dk_segment_manager_spring_boot_2',
+		kind: 'gradle',
+		jdkVersion: '17',
+		values: segmentValues('segment2-jdk17', '17')
+	},
+	{
+		name: 'segment3-jdk17',
+		ruleFileName: 'dk_segment_manager_spring_boot_3',
+		kind: 'gradle',
+		jdkVersion: '17',
+		values: segmentValues('segment3-jdk17', '17')
+	},
+	{
+		name: 'segment-plugin',
+		ruleFileName: 'dk_segment_plugin',
+		kind: 'maven',
+		values: {
+			ProjectName: 'dk_validation_segment_plugin',
+			PluginCName: '验证分群推送插件',
+			PluginName: 'segment-plugin-validation',
+			WebServerUrl: 'http://localhost:8107/api/demo/acceptMessage'
+		}
+	},
+	{
+		name: 'sso-microsoft-oidc',
+		ruleFileName: 'dk_sso',
+		kind: 'gradle',
+		jdkVersion: '17',
+		values: ssoValues('sso-microsoft-oidc', 'microsoft', 'oidc', {
+			MicrosoftTenantID: 'tenant-id',
+			MicrosoftClientID: 'microsoft-client-id',
+			MicrosoftClientSecret: 'microsoft-client-secret'
+		})
+	},
+	{
+		name: 'sso-microsoft-saml2',
+		ruleFileName: 'dk_sso',
+		kind: 'gradle',
+		jdkVersion: '17',
+		values: ssoValues('sso-microsoft-saml2', 'microsoft', 'saml2', {
+			MicrosoftTenantID: 'tenant-id',
+			MicrosoftSAMLSSOURL: '',
+			MicrosoftSAMLIDPEntityID: '',
+			SSOEntityID: '',
+			SSOAudience: '',
+			SAMLCertificate: 'CERTIFICATE',
+			SAMLDecryptEncryptedAssertion: 'false'
+		})
+	},
+	{
+		name: 'sso-okta-oidc',
+		ruleFileName: 'dk_sso',
+		kind: 'gradle',
+		jdkVersion: '17',
+		values: ssoValues('sso-okta-oidc', 'okta', 'oidc', {
+			OktaOrgURL: 'https://example.okta.com/',
+			OktaOIDCBaseURL: '',
+			OktaClientID: 'okta-client-id',
+			OktaClientSecret: 'okta-client-secret'
+		})
+	},
+	{
+		name: 'sso-okta-saml2',
+		ruleFileName: 'dk_sso',
+		kind: 'gradle',
+		jdkVersion: '17',
+		values: ssoValues('sso-okta-saml2', 'okta', 'saml2', {
+			OktaSAMLSSOURL: 'https://example.okta.com/app/sso',
+			OktaSAMLIDPEntityID: 'okta-idp-entity-id',
+			SSOEntityID: '',
+			SSOAudience: '',
+			SAMLCertificate: 'CERTIFICATE',
+			SAMLDecryptEncryptedAssertion: 'false'
+		})
+	},
+	{
+		name: 'sso-google-oidc',
+		ruleFileName: 'dk_sso',
+		kind: 'gradle',
+		jdkVersion: '17',
+		values: ssoValues('sso-google-oidc', 'google', 'oidc', {
+			GoogleClientID: 'google-client-id',
+			GoogleClientSecret: 'google-client-secret'
+		})
+	},
+	{
+		name: 'sso-wecom-web',
+		ruleFileName: 'dk_sso',
+		kind: 'gradle',
+		jdkVersion: '17',
+		values: ssoValues('sso-wecom-web', 'wecom', 'oauth2', {
+			WeComCorpID: 'wecom-corp-id',
+			WeComAgentID: 'wecom-agent-id',
+			WeComCorpSecret: 'wecom-corp-secret',
+			WeComAuthorizationMode: 'web'
+		})
+	},
+	{
+		name: 'sso-wecom-qr',
+		ruleFileName: 'dk_sso',
+		kind: 'gradle',
+		jdkVersion: '17',
+		values: ssoValues('sso-wecom-qr', 'wecom', 'oauth2', {
+			WeComCorpID: 'wecom-corp-id',
+			WeComAgentID: 'wecom-agent-id',
+			WeComCorpSecret: 'wecom-corp-secret',
+			WeComAuthorizationMode: 'qr'
+		})
+	},
+	{
+		name: 'sso-feishu-oauth2',
+		ruleFileName: 'dk_sso',
+		kind: 'gradle',
+		jdkVersion: '17',
+		values: ssoValues('sso-feishu-oauth2', 'feishu', 'oauth2', {
+			FeishuAppID: 'feishu-app-id',
+			FeishuAppSecret: 'feishu-app-secret',
+			FeishuUsernameAttribute: 'user_id'
+		})
+	},
+	{
+		name: 'sso-qq-oauth2',
+		ruleFileName: 'dk_sso',
+		kind: 'gradle',
+		jdkVersion: '17',
+		values: ssoValues('sso-qq-oauth2', 'qq', 'oauth2', {
+			QQAppID: 'qq-app-id',
+			QQAppKey: 'qq-app-key',
+			QQUsernameAttribute: 'openid'
+		})
+	},
+	{
+		name: 'sso-wechat-oauth2',
+		ruleFileName: 'dk_sso',
+		kind: 'gradle',
+		jdkVersion: '17',
+		values: ssoValues('sso-wechat-oauth2', 'wechat', 'oauth2', {
+			WeChatAppID: 'wechat-app-id',
+			WeChatAppSecret: 'wechat-app-secret',
+			WeChatUsernameAttribute: 'openid'
+		})
+	},
+	{
+		name: 'sso-nginx-cookie',
+		ruleFileName: 'dk_sso_cros_change_cookie_nginx',
+		kind: 'static',
+		values: {
+			ProjectName: 'dk_validation_sso_nginx_cookie',
+			Redirect: 'redirect'
+		}
+	}
+];
+
+function wrapValues(values) {
+	return Object.fromEntries(
+		Object.entries(values).map(([key, value]) => [
+			key,
+			Array.isArray(value) ? text([...value]) : text(String(value))
+		])
+	);
+}
+
+async function waitForGlobal(name) {
+	for (let attempt = 0; attempt < 100; attempt++) {
+		if (typeof globalThis[name] === 'function') {
+			return;
+		}
+		await new Promise((resolve) => setTimeout(resolve, 10));
+	}
+	throw new Error(`WASM 未注册全局函数 ${name}`);
+}
+
+if (existsSync(outputDirectory)) {
+	rmSync(outputDirectory, { recursive: true, force: true });
+}
+mkdirSync(outputDirectory, { recursive: true });
+
+const go = new Go();
+const wasm = readFileSync(wasmPath);
+const { instance } = await WebAssembly.instantiate(wasm, go.importObject);
+void go.run(instance);
+await waitForGlobal('genZip');
+
+const originalLog = console.log;
+const originalError = console.error;
+console.log = () => {};
+console.error = () => {};
+
+const manifest = [];
+try {
+	for (const testCase of cases) {
+		const rule = rules.get(testCase.ruleFileName);
+		if (!rule) {
+			throw new Error(`规则不存在: ${testCase.ruleFileName}`);
+		}
+		const response = JSON.parse(
+			globalThis.genZip(
+				JSON.stringify({
+					name: rule.name,
+					data: wrapValues(testCase.values)
+				})
+			)
+		);
+		if (response.error) {
+			throw new Error(`${testCase.name}: ${response.error}`);
+		}
+		const caseDirectory = join(outputDirectory, testCase.name);
+		mkdirSync(caseDirectory, { recursive: true });
+		const zipPath = join(caseDirectory, response.fileName);
+		writeFileSync(zipPath, Buffer.from(response.data, 'base64'));
+		const list = spawnSync('unzip', ['-Z1', zipPath], { encoding: 'utf8' });
+		if (list.status !== 0) {
+			throw new Error(`${testCase.name}: 无法读取 ZIP: ${list.stderr}`);
+		}
+		const files = list.stdout.trim().split('\n').filter(Boolean);
+		const projectDirectory = join(caseDirectory, 'project');
+		mkdirSync(projectDirectory, { recursive: true });
+		const extract = spawnSync('unzip', ['-q', zipPath, '-d', projectDirectory], {
+			encoding: 'utf8'
+		});
+		if (extract.status !== 0) {
+			throw new Error(`${testCase.name}: 无法解压 ZIP: ${extract.stderr}`);
+		}
+		for (const fileName of files) {
+			if (fileName.endsWith('/')) {
+				continue;
+			}
+			const mode = statSync(join(projectDirectory, fileName)).mode;
+			if ((mode & 0o200) === 0) {
+				throw new Error(`${testCase.name}: 生成文件不可写: ${fileName}`);
+			}
+			const baseName = fileName.split('/').at(-1);
+			if ((baseName === 'gradlew' || /\.(sh|py)$/.test(baseName)) && (mode & 0o100) === 0) {
+				throw new Error(`${testCase.name}: 可执行脚本缺少执行权限: ${fileName}`);
+			}
+		}
+		manifest.push({
+			...testCase,
+			fileName: response.fileName,
+			zipPath,
+			projectDirectory,
+			files
+		});
+	}
+} finally {
+	console.log = originalLog;
+	console.error = originalError;
+}
+
+writeFileSync(join(outputDirectory, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+console.log(`已生成 ${manifest.length} 个验证项目: ${outputDirectory}`);

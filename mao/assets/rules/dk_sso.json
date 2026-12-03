@@ -2,24 +2,6 @@
     "version": 1,
     "name": "SSO 接入服务",
     "group": "sso",
-    "derived": [
-        {
-            "key": "SSOCallbackURL",
-            "template": "{{ trimTrailingSlash (index . \"SSOPublicBaseURL\") }}/api/sso/login"
-        },
-        {
-            "key": "SSOEntityID",
-            "template": "{{ coalesce (index . \"SSOEntityID\") (index . \"SSOCallbackURL\") }}"
-        },
-        {
-            "key": "SSOAudience",
-            "template": "{{ coalesce (index . \"SSOAudience\") (index . \"SSOEntityID\") }}"
-        },
-        {
-            "key": "OktaOIDCBaseURL",
-            "template": "{{ coalesce (index . \"OktaOIDCBaseURL\") (printf \"%s/oauth2/default/v1\" (trimTrailingSlash (index . \"OktaOrgURL\"))) }}"
-        }
-    ],
     "outputName": "{{.ProjectName}}.zip",
     "components": [
         {

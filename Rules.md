@@ -28,7 +28,6 @@ mao/assets/template/<模板名称>/
 	"group": "定开web",
 	"outputName": "{{.ProjectName}}.zip",
 	"components": [],
-	"derived": [],
 	"variable": [],
 	"path": []
 }
@@ -41,7 +40,6 @@ mao/assets/template/<模板名称>/
 | `group`      | 是   | 前端分组名称。                             |
 | `outputName` | 是   | ZIP 下载文件名模板，使用 `text/template`。 |
 | `components` | 是   | 前端表单组件，不能为空。                   |
-| `derived`    | 否   | 按数组顺序计算的派生字段。                 |
 | `variable`   | 否   | 文件内容渲染和文件替换规则。               |
 | `path`       | 否   | ZIP 内路径、文件名和条件写入规则。         |
 
@@ -56,7 +54,6 @@ mao/assets/template/<模板名称>/
 - 组件的 `when` 条件为空，或 `condition.key`、`condition.equals` 为空。
 - 某个 `option.when` 条件为空。
 - `file`、`generated` 类型的变量没有 `key`。
-- 派生字段没有 `key`、没有 `template`，或派生字段 `key` 重复。
 - 路径规则没有可执行的 `target`、`valueKey` 或条件。
 
 ## 3. 表单组件
@@ -111,7 +108,7 @@ mao/assets/template/<模板名称>/
 
 上例只有在协议为 SAML 2.0 且启用了加密断言时才显示并校验私钥。条件的 `key`
 应指向同一规则中排在当前组件之前的字段。选择变化后，前端会重新计算可见组件和选项；
-不再可见的字段不会出现在提交给生成器的数据中，因此后端 `derived`、`variable` 和
+不再可见的字段不会出现在提交给生成器的数据中，因此 `.process.js`、`variable` 和
 `path` 不应依赖被隐藏的字段。
 
 选项也可以使用 `when` 条件，从同一下拉框中过滤不适用于当前场景的协议或模式：
@@ -167,40 +164,24 @@ mao/assets/template/<模板名称>/
 
 旧规则中的 `ValidatorExpr` 仍兼容，但新规则必须使用 `validatorExpr`。
 
-## 4. 派生字段
+## 4. 字段值处理
 
-`derived` 在表单数据经过前端钩子处理后、文件渲染前执行。数组顺序就是执行顺序，后面的
-表达式可以读取前面刚刚生成的字段。
+规则不提供 `derived` 字段，也不注册产品专用 Go 模板函数。字段归一化、依赖坐标映射、
+URL 拼接和条件替换值都由 Go 在开始渲染时加载的 JavaScript Hook 完成。Svelte 只负责
+交互和收集原始表单值。
 
-```json
-"derived": [
-  { "key": "JdkVersion", "template": "{{ javaVersion .JdkVersion }}" },
-  { "key": "JdkVersionNumber", "template": "{{ javaVersionNumber .JdkVersion }}" },
-  { "key": "Libs", "template": "{{ gradleDependencies .JdkVersion .Libs }}" }
-]
-```
+例如 Java 规则在 Go 渲染前把原始值 `JdkVersion: "17"` 转换为：
 
-派生表达式使用 Go `text/template` 语法，并在 `missingkey=error` 模式下执行。表达式结果
-会覆盖同名的输入字段，或新增一个渲染字段。
-
-内置函数：
-
-| 函数                 | 说明                                                                           |
-| -------------------- | ------------------------------------------------------------------------------ |
-| `javaVersion`        | 将 `8`、`17`、`JDK 1.8`、`JDK 17` 转换为 `VERSION_1_8` 或 `VERSION_17`。       |
-| `javaVersionNumber`  | 将 JDK 选择转换为 `8` 或 `17`。                                                |
-| `gradleDependencies` | 将复选框依赖名称转换为 `build.gradle.kts` 依赖块。第一个参数是 JDK 值。        |
-| `samlMetadata`       | 使用 `(pemCA, entityID, endpoint, logoutEndpoint)` 生成 SAML SP metadata XML。 |
-| `lastPathSegment`    | 返回 URL 路径的最后一个非空片段。                                              |
-
-例如，SAML 规则可以用以下派生字段替换旧版生成器中的专用代码：
-
-```json
+```js
 {
-	"key": "Sp",
-	"template": "{{ samlMetadata .pemCA .EntityID .endpoint .logoutEndpoint }}"
+  JdkVersion: 'VERSION_17',
+  JdkVersionNumber: '17'
 }
 ```
+
+因此规则 JSON 只需要声明输入字段，模板可以直接读取 `JdkVersion`、
+`JdkVersionNumber`、`Libs`、`SSOCallbackURL` 等已经处理完成的字段。Go 侧仅负责将最终
+字段展开到模板文本，不负责计算这些字段。
 
 ## 5. 文件渲染
 
@@ -209,8 +190,7 @@ mao/assets/template/<模板名称>/
 ```json
 "variable": [
   { "filePath": "main.go", "type": "text" },
-  { "filePath": "src/main/resources/saml/idp_metadata.xml", "key": "idpXml", "type": "file" },
-  { "filePath": "src/main/resources/saml/sp_metadata.xml", "key": "Sp", "type": "generated" }
+  { "filePath": "src/main/resources/custom.properties", "key": "CustomProperties", "type": "file" }
 ]
 ```
 
@@ -229,12 +209,15 @@ mao/assets/template/<模板名称>/
 | ----------- | ------------------------------------------------------------------------------------------------- |
 | `text`      | 用 Go `text/template` 渲染文件内容。省略 `type` 时默认为 `text`。                                 |
 | `file`      | 将表单 `key` 对应的 Base64 文件解码后写入 `filePath`。如果 ZIP 中已有同名文件，则替换；否则追加。 |
-| `generated` | 将派生字段或表单字段 `key` 的字符串内容写入 `filePath`，用于替换模板中的占位文件。                |
+| `generated` | 将 process Hook 或表单字段 `key` 的字符串内容写入 `filePath`，用于替换模板中的占位文件。          |
 
 `text/template` 使用 `missingkey=error`，因此模板中的字段必须存在。需要输出字面量
 `{{hosts}}` 时，应写成 `{{"{{hosts}}"}}`，不能依赖渲染器特殊处理。
 
 `file` 和 `generated` 类型必须提供 `key`。
+
+生成 ZIP 时普通文件权限为 `0644`，`gradlew`、`.sh` 和 `.py` 文件权限为 `0755`，解压后
+可直接修改源码并执行构建脚本。
 
 ## 6. 路径规则
 
@@ -250,7 +233,7 @@ mao/assets/template/<模板名称>/
 ```
 
 - 固定替换使用 `source` + `target`。
-- 动态替换使用 `source` + `valueKey`，替换值来自表单或派生字段。
+- 动态替换使用 `source` + `valueKey`，替换值来自表单或 process Hook 生成的最终字段。
 - `valueKey` 的值为空时生成失败。
 - 目录和文件都会执行同一组路径规则。
 - 生成后的路径不得是绝对路径，也不得包含 `..`。
@@ -271,49 +254,92 @@ mao/assets/template/<模板名称>/
 上例中，`EnableNginx` 不是 `true` 时，所有包含该目录片段的路径都会被跳过。条件规则可以
 不设置 `target`。
 
-## 7. 前端数据钩子
+## 7. Go JavaScript Hooks
 
-可选的提交前处理放在：
+规则目录提供统一的浏览器 JavaScript 运行时：
 
 ```text
-src/lib/process/<规则文件名>.js
+mao/assets/rules/runtime.js
+mao/assets/rules/<规则文件名>.process.js
+mao/assets/rules/<规则文件名>.render.js
 ```
 
-默认导出对象可以包含两种函数：
+Go/WASM 在渲染时自行读取并执行这些文件。Svelte 不加载 Hook、不注册 Hook，也不执行字段
+转换或文件替换。
 
-- `process<字段Key>(value, allValues, ruleData)`：处理单个字段。
-- `processGlobal(allValues, ruleData)`：处理完整表单，最后执行。
+### 表单值处理 Hook
 
-函数可以返回普通值或 `Promise`。处理结果必须保持以下格式：
+`<规则文件名>.process.js` 在模板渲染前执行一次，负责生成多个文件共用的最终字段。
+没有该文件时，Go 直接使用前端提交的原始字段。Hook 使用普通脚本格式：
 
 ```js
-{
-  type: 'text' | 'file',
-  value: any
-}
+(() => {
+	const runtime = globalThis.__gendk_rule_runtime;
+	runtime.registerProcess('example', ({ values }) => runtime.helpers.processJavaValues(values));
+})();
 ```
 
-示例：
+请求对象包含 `ruleFileName`、`values` 和 `rule`。处理器必须同步返回普通字段对象，不能
+返回 Promise。Go 会将返回值作为后续模板渲染使用的完整字段集合。
+
+`runtime.js` 提供以下通用处理函数：
+
+| 函数                       | 说明                                                            |
+| -------------------------- | --------------------------------------------------------------- |
+| `normalizeJavaVersion`     | 将 JDK 输入转换为 `VERSION_1_8`、`VERSION_17` 或 `VERSION_21`。 |
+| `processJavaValues`        | 生成 `JdkVersion` 和 `JdkVersionNumber` 最终字段。              |
+| `processSsoValues`         | 生成 SSO 回调、Entity ID、Audience 和 Okta OIDC 地址。          |
+| `renderGradleDependencies` | 在 `build.gradle.kts` 的依赖锚点处插入 Gradle 依赖块。          |
+| `fieldContent`             | 解码文件表单字段并返回文本内容。                                |
+
+### 文件渲染 Hook
+
+需要在单个文件上做额外处理时，使用：
+
+```text
+mao/assets/rules/<规则文件名>.render.js
+```
+
+Go/WASM 每个 `text` 或 `generated` 文件完成模板展开后、写入 ZIP 前，会自行读取
+`mao/assets/rules/runtime.js` 和当前规则 Hook，通过浏览器 JavaScript 引擎执行。
+Svelte 不参与 Hook 的加载和分发。钩子是同步函数，不能返回 `Promise`。
+
+请求对象包含：
+
+| 字段           | 说明                                |
+| -------------- | ----------------------------------- |
+| `ruleFileName` | 当前规则文件名。                    |
+| `sourcePath`   | 模板中的源文件路径。                |
+| `targetPath`   | 应用 `path` 后准备写入 ZIP 的路径。 |
+| `content`      | Go 模板展开后的文件内容。           |
+| `values`       | `process.js` 处理后的最终字段。     |
+| `rule`         | 当前规则的完整 JSON 数据。          |
+
+Hook 文件通过运行时注册函数，按源文件路径匹配；先匹配精确路径，再匹配 `*`、`**`
+通配符：
 
 ```js
-export function processLibs(value, allValues, ruleData) {
-	return {
-		type: 'text',
-		value: Array.isArray(value.value) ? value.value.join(',') : value.value
-	};
-}
-
-export function processGlobal(allValues) {
-	return allValues;
-}
-
-export default {
-	processLibs,
-	processGlobal
-};
+(() => {
+	const runtime = globalThis.__gendk_rule_runtime;
+	runtime.registerRender('example', {
+		'build.gradle.kts': ({ content, values }) => ({
+			content: runtime.helpers.renderGradleDependencies(content, values)
+		}),
+		'src/main/resources/*.yaml': ({ content }) => ({
+			content,
+			path: 'config/application.yaml'
+		})
+	});
+})();
 ```
 
-钩子不是必需的。没有钩子文件时，原始表单数据直接提交。
+也可以注册 `renderFile(request)` 作为没有匹配到具体文件时的统一处理器。返回值可以是：
+
+- 字符串：作为新的文件内容。
+- `{ content?, path?, skip? }`：分别修改内容、ZIP 路径或跳过该文件。
+- `null` 或 `undefined`：保持原内容与原路径。
+
+所有路径仍会执行 ZIP 安全校验。文件钩子抛出异常时，本次生成会终止并把错误显示给用户。
 
 ## 8. 完整渲染顺序
 
@@ -322,12 +348,12 @@ export default {
 1. 浏览器读取 `components` 并生成表单。
 2. 根据当前表单值计算组件级和选项级 `when`，只展示匹配的字段和选项。
 3. `file` 字段读取为 Base64；`checkbox` 字段读取为字符串数组；隐藏字段不提交。
-4. 执行可选的 `process<Key>` 和 `processGlobal` 钩子。
-5. 校验每个字段仍为合法的 `{ type, value }`。
-6. 后端加载规则并执行 `derived`，每项都能读取前面生成的字段。
-7. 遍历模板目录，对每个路径应用 `path`。条件不满足则跳过。
-8. 根据 `variable` 替换文件内容；没有内容规则的二进制文件原样写入。
-9. 追加模板目录中不存在、但由 `file` 规则提供的新文件。
+4. 前端在没有业务转换的情况下调用 Go 的 `genZip`。
+5. Go 加载 `runtime.js` 和当前 `.process.js`，生成最终字段。
+6. Go 遍历模板目录，对每个路径应用 `path`。条件不满足则跳过。
+7. 根据 `variable` 将最终字段展开到文件内容。
+8. 对每个 `text` 或 `generated` 文件执行对应的 `.render.js` Hook。
+9. 没有内容规则的二进制文件和由 `file` 追加的新文件直接写入 ZIP。
 10. 使用 `outputName` 渲染下载文件名并生成 ZIP。
 
 ## 9. 完整规则示例
@@ -338,11 +364,6 @@ export default {
 	"name": "java spring boot 2",
 	"group": "定开web",
 	"outputName": "{{.ProjectName}}.zip",
-	"derived": [
-		{ "key": "JdkVersion", "template": "{{ javaVersion .JdkVersion }}" },
-		{ "key": "JdkVersionNumber", "template": "{{ javaVersionNumber .JdkVersion }}" },
-		{ "key": "Libs", "template": "{{ gradleDependencies .JdkVersion .Libs }}" }
-	],
 	"components": [
 		{
 			"label": "项目名称",

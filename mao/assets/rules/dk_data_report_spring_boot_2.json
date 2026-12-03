@@ -3,10 +3,6 @@
     "name": "spring boot 2 数据上报",
     "group": "数据上报",
     "outputName": "{{.ProjectName}}.zip",
-    "derived": [
-        { "key": "JdkVersion", "template": "{{ javaVersion .JdkVersion }}" },
-        { "key": "JdkVersionNumber", "template": "{{ javaVersionNumber .JdkVersion }}" }
-    ],
     "components": [
         {
             "label": "项目名称",

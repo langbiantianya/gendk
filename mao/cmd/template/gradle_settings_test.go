@@ -55,7 +55,7 @@ func TestGeneratedGradleSettings(t *testing.T) {
 				t.Fatal(err)
 			}
 			data := sampleData(rule)
-			data["JdkVersion"] = testCase.jdkVersion
+			setJavaVersion(data, testCase.jdkVersion)
 			files := zipFiles(t, mustGenerate(t, NewTemplate(data, rule)))
 			settings := string(files["settings.gradle.kts"])
 			if strings.Contains(settings, "urlMaps") || strings.Contains(settings, "enableMirror") {

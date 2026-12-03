@@ -145,17 +145,6 @@ func validateRuleData(rule RuleData) error {
 		}
 	}
 
-	derivedKeys := make(map[string]bool, len(rule.Derived))
-	for _, derived := range rule.Derived {
-		if derived.Key == "" || derived.Template == "" {
-			return fmt.Errorf("derived.key 和 derived.template 不能为空")
-		}
-		if derivedKeys[derived.Key] {
-			return fmt.Errorf("派生字段 %s 重复", derived.Key)
-		}
-		derivedKeys[derived.Key] = true
-	}
-
 	for _, pathRule := range rule.Path {
 		if pathRule.Source == "" {
 			return fmt.Errorf("path.source 不能为空")

@@ -24,7 +24,7 @@ java {
 dependencies {
     compileOnly("org.projectlombok:lombok:1.18.38")
     annotationProcessor("org.projectlombok:lombok:1.18.38")
-{{.Libs}}
+    // __GENDK_GRADLE_DEPENDENCIES__
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("cn.hutool:hutool-all:5.8.40")
     implementation("org.apache.commons:commons-lang3:3.19.0")

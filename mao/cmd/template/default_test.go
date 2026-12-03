@@ -10,16 +10,18 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func sampleData(rule rules.RuleData) map[string]any {
 	data := map[string]any{
-		"ProjectName": "dk_test",
-		"ModuleName":  "demo",
-		"ServerPort":  "19090",
-		"JdkVersion":  "17",
-		"EnableNginx": "true",
-		"Libs":        []string{"MySQL Connector/J"},
+		"ProjectName":      "dk_test",
+		"ModuleName":       "demo",
+		"ServerPort":       "19090",
+		"JdkVersion":       "VERSION_17",
+		"JdkVersionNumber": "17",
+		"EnableNginx":      "true",
+		"Libs":             []string{"MySQL Connector/J"},
 	}
 
 	switch rule.FileName {
@@ -27,6 +29,7 @@ func sampleData(rule rules.RuleData) map[string]any {
 		data["EnableNginx"] = "false"
 	case "dk_go_web":
 		delete(data, "JdkVersion")
+		delete(data, "JdkVersionNumber")
 		delete(data, "Libs")
 	case "dk_segment_plugin":
 		data = map[string]any{
@@ -44,6 +47,19 @@ func sampleData(rule rules.RuleData) map[string]any {
 		data = ssoSampleData("microsoft", "oidc")
 	}
 	return data
+}
+
+func setJavaVersion(data map[string]any, jdkVersion string) {
+	switch jdkVersion {
+	case "21":
+		data["JdkVersion"] = "VERSION_21"
+	case "17":
+		data["JdkVersion"] = "VERSION_17"
+	default:
+		data["JdkVersion"] = "VERSION_1_8"
+		jdkVersion = "8"
+	}
+	data["JdkVersionNumber"] = jdkVersion
 }
 
 func zipFiles(t *testing.T, data []byte) map[string][]byte {
@@ -111,6 +127,36 @@ func TestAllRulesGenerateZip(t *testing.T) {
 	}
 }
 
+func TestGeneratedFilesHaveWritableAndExecutableModes(t *testing.T) {
+	rule, err := rules.MaoRules.GetRules("java spring boot 2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	zipData := mustGenerate(t, NewTemplate(sampleData(rule), rule))
+	reader, err := zip.NewReader(bytes.NewReader(zipData), int64(len(zipData)))
+	if err != nil {
+		t.Fatalf("读取 ZIP 失败: %v", err)
+	}
+
+	for _, file := range reader.File {
+		if file.FileInfo().IsDir() {
+			continue
+		}
+		if file.Modified.After(time.Now().Add(time.Minute)) {
+			t.Errorf("生成文件时间位于未来: %s (%s)", file.Name, file.Modified)
+		}
+		mode := file.Mode().Perm()
+		if mode&0o200 == 0 {
+			t.Errorf("生成文件不可写: %s (%o)", file.Name, mode)
+		}
+		baseName := filepath.Base(file.Name)
+		extension := filepath.Ext(baseName)
+		if (baseName == "gradlew" || extension == ".sh" || extension == ".py") && mode&0o100 == 0 {
+			t.Errorf("生成脚本不可执行: %s (%o)", file.Name, mode)
+		}
+	}
+}
+
 func TestConditionalNginxAndGeneratedFiles(t *testing.T) {
 	javaRule, err := rules.MaoRules.GetRules("java spring boot 2")
 	if err != nil {
@@ -134,8 +180,8 @@ func TestConditionalNginxAndGeneratedFiles(t *testing.T) {
 	if !strings.Contains(build, "JavaVersion.VERSION_17") || !strings.Contains(build, "JavaLanguageVersion.of(17)") {
 		t.Fatalf("JDK 17 没有写入 build.gradle.kts:\n%s", build)
 	}
-	if !strings.Contains(build, "mysql-connector-j") {
-		t.Fatalf("额外依赖没有写入 build.gradle.kts:\n%s", build)
+	if !strings.Contains(build, "__GENDK_GRADLE_DEPENDENCIES__") {
+		t.Fatalf("build.gradle.kts 缺少 JavaScript 依赖锚点:\n%s", build)
 	}
 
 	ssoRule, err := rules.MaoRules.GetRules("SSO 接入服务")
@@ -294,7 +340,7 @@ func TestSpringBootJdk17ConditionalPackaging(t *testing.T) {
 			}
 
 			jdk8Data := sampleData(rule)
-			jdk8Data["JdkVersion"] = "8"
+			setJavaVersion(jdk8Data, "8")
 			jdk8Files := zipFiles(t, mustGenerate(t, NewTemplate(jdk8Data, rule)))
 			runScript := string(jdk8Files["dingkai/demo/bin/run.sh"])
 			buildScript := string(jdk8Files[testCase.buildFile])
@@ -315,7 +361,7 @@ func TestSpringBootJdk17ConditionalPackaging(t *testing.T) {
 			}
 
 			jdk17Data := sampleData(rule)
-			jdk17Data["JdkVersion"] = "17"
+			setJavaVersion(jdk17Data, "17")
 			jdk17Files := zipFiles(t, mustGenerate(t, NewTemplate(jdk17Data, rule)))
 			runScript = string(jdk17Files["dingkai/demo/bin/run.sh"])
 			buildScript = string(jdk17Files[testCase.buildFile])
@@ -390,7 +436,7 @@ func TestSpringBoot4JdkOptionsAndPackaging(t *testing.T) {
 	for _, jdkVersion := range []string{"17", "21"} {
 		t.Run("JDK"+jdkVersion, func(t *testing.T) {
 			data := sampleData(rule)
-			data["JdkVersion"] = jdkVersion
+			setJavaVersion(data, jdkVersion)
 			files := zipFiles(t, mustGenerate(t, NewTemplate(data, rule)))
 
 			build := string(files["build.gradle.kts"])
@@ -401,7 +447,7 @@ func TestSpringBoot4JdkOptionsAndPackaging(t *testing.T) {
 				`JavaVersion.VERSION_` + jdkVersion,
 				`tasks.register("downloadJre")`,
 				`tasks.register("打包")`,
-				`mysql-connector-j`,
+				`__GENDK_GRADLE_DEPENDENCIES__`,
 				`val jreVersion = "` + jdkVersion + `"`,
 				`azul${jreVersion}`,
 				`zulu${jreVersion}.tar.gz`,
@@ -451,7 +497,7 @@ func TestGeneratedSpringBootScriptsShellSyntax(t *testing.T) {
 	for _, jdkVersion := range []string{"8", "17"} {
 		t.Run("JDK"+jdkVersion, func(t *testing.T) {
 			data := sampleData(rule)
-			data["JdkVersion"] = jdkVersion
+			setJavaVersion(data, jdkVersion)
 			files := zipFiles(t, mustGenerate(t, NewTemplate(data, rule)))
 			for _, scriptName := range []string{"run.sh", "start_web.sh"} {
 				scriptPath := filepath.Join(t.TempDir(), scriptName)
@@ -478,7 +524,7 @@ func TestGeneratedSpringBoot4ScriptsShellSyntax(t *testing.T) {
 	for _, jdkVersion := range []string{"17", "21"} {
 		t.Run("JDK"+jdkVersion, func(t *testing.T) {
 			data := sampleData(rule)
-			data["JdkVersion"] = jdkVersion
+			setJavaVersion(data, jdkVersion)
 			files := zipFiles(t, mustGenerate(t, NewTemplate(data, rule)))
 			for _, scriptName := range []string{"run.sh", "start_web.sh"} {
 				scriptPath := filepath.Join(t.TempDir(), scriptName)
@@ -520,13 +566,14 @@ func ssoSampleData(provider, protocol string) map[string]any {
 		"SSOProvider":                   provider,
 		"SSOProtocol":                   protocol,
 		"SSOPublicBaseURL":              "https://sso.example.com",
+		"SSOCallbackURL":                "https://sso.example.com/api/sso/login",
 		"MicrosoftTenantID":             "tenant-id",
 		"MicrosoftClientID":             "microsoft-client-id",
 		"MicrosoftClientSecret":         "microsoft-client-secret",
 		"MicrosoftSAMLSSOURL":           "",
 		"MicrosoftSAMLIDPEntityID":      "",
 		"OktaOrgURL":                    "https://example.okta.com",
-		"OktaOIDCBaseURL":               "",
+		"OktaOIDCBaseURL":               "https://example.okta.com/oauth2/default/v1",
 		"OktaClientID":                  "okta-client-id",
 		"OktaClientSecret":              "okta-client-secret",
 		"OktaSAMLSSOURL":                "https://example.okta.com/app/sso",
@@ -546,8 +593,8 @@ func ssoSampleData(provider, protocol string) map[string]any {
 		"WeChatAppID":                   "wechat-app-id",
 		"WeChatAppSecret":               "wechat-app-secret",
 		"WeChatUsernameAttribute":       "openid",
-		"SSOEntityID":                   "",
-		"SSOAudience":                   "",
+		"SSOEntityID":                   "https://sso.example.com/api/sso/login",
+		"SSOAudience":                   "https://sso.example.com/api/sso/login",
 		"SAMLCertificate":               "CERTIFICATE",
 		"SAMLDecryptEncryptedAssertion": "false",
 		"SAMLDecryptionPrivateKey":      "",
@@ -560,6 +607,9 @@ func ssoVisibleSampleData(provider, protocol string) map[string]any {
 		"SSOProvider":      provider,
 		"SSOProtocol":      protocol,
 		"SSOPublicBaseURL": "https://sso.example.com",
+		"SSOCallbackURL":   "https://sso.example.com/api/sso/login",
+		"SSOEntityID":      "https://sso.example.com/api/sso/login",
+		"SSOAudience":      "https://sso.example.com/api/sso/login",
 	}
 	switch provider {
 	case "microsoft":
@@ -576,7 +626,7 @@ func ssoVisibleSampleData(provider, protocol string) map[string]any {
 	case "okta":
 		if protocol == "oidc" {
 			data["OktaOrgURL"] = "https://example.okta.com"
-			data["OktaOIDCBaseURL"] = ""
+			data["OktaOIDCBaseURL"] = "https://example.okta.com/oauth2/default/v1"
 			data["OktaClientID"] = "okta-client-id"
 			data["OktaClientSecret"] = "okta-client-secret"
 		} else {
