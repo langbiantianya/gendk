@@ -1,0 +1,27 @@
+{
+    "version": 1,
+    "name": "nginx cookie sso",
+    "group": "sso",
+    "outputName": "{{.ProjectName}}.zip",
+    "components": [
+        {
+            "label": "项目名称",
+            "tips": "dk_sso_nginx",
+            "type": "text",
+            "key": "ProjectName",
+            "validate": { "required": true }
+        },
+        {
+            "label": "重定向地址",
+            "tips": "重定向接口 URI，例如 redirect",
+            "type": "text",
+            "key": "Redirect",
+            "validate": { "required": true }
+        }
+    ],
+    "variable": [
+        { "filePath": "README.md", "type": "text" },
+        { "filePath": "cros_change_cookie_sso.conf", "type": "text" }
+    ],
+    "path": []
+}

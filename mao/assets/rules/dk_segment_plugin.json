@@ -1,0 +1,45 @@
+{
+    "version": 1,
+    "name": "分群推送插件",
+    "group": "分群推送",
+    "outputName": "{{.ProjectName}}.zip",
+    "components": [
+        {
+            "label": "项目名称",
+            "tips": "segment-demo-plugin",
+            "type": "text",
+            "key": "ProjectName",
+            "validate": { "required": true }
+        },
+        {
+            "label": "插件中文名",
+            "tips": "demo 分群推送",
+            "type": "text",
+            "key": "PluginCName",
+            "validate": { "required": true }
+        },
+        {
+            "label": "插件名称",
+            "tips": "segment-plugin-demo",
+            "type": "text",
+            "key": "PluginName",
+            "validate": { "required": true }
+        },
+        {
+            "label": "web服务地址",
+            "tips": "http://localhost:8107/api/demo/acceptMessage",
+            "type": "text",
+            "key": "WebServerUrl",
+            "validate": { "required": true }
+        }
+    ],
+    "variable": [
+        { "filePath": "README.md", "type": "text" },
+        { "filePath": "pom.xml", "type": "text" },
+        { "filePath": "src/main/java/com/sensorsdata/horizon/segment/plugin/demo/SegmentPluginDemoPlugin.java", "type": "text" },
+        { "filePath": "src/main/resources/sensorsdata-plugin.yml", "type": "text" },
+        { "filePath": "front-end/src/index.ts", "type": "text" },
+        { "filePath": "front-end/package.json", "type": "text" }
+    ],
+    "path": []
+}

@@ -1,0 +1,413 @@
+{
+    "version": 1,
+    "name": "SSO 接入服务",
+    "group": "sso",
+    "derived": [
+        {
+            "key": "SSOCallbackURL",
+            "template": "{{ trimTrailingSlash (index . \"SSOPublicBaseURL\") }}/api/sso/login"
+        },
+        {
+            "key": "SSOEntityID",
+            "template": "{{ coalesce (index . \"SSOEntityID\") (index . \"SSOCallbackURL\") }}"
+        },
+        {
+            "key": "SSOAudience",
+            "template": "{{ coalesce (index . \"SSOAudience\") (index . \"SSOEntityID\") }}"
+        },
+        {
+            "key": "OktaOIDCBaseURL",
+            "template": "{{ coalesce (index . \"OktaOIDCBaseURL\") (printf \"%s/oauth2/default/v1\" (trimTrailingSlash (index . \"OktaOrgURL\"))) }}"
+        }
+    ],
+    "outputName": "{{.ProjectName}}.zip",
+    "components": [
+        {
+            "label": "项目名称",
+            "tips": "dk_demo_sso",
+            "type": "text",
+            "key": "ProjectName",
+            "validate": { "required": true }
+        },
+        {
+            "label": "IdP 提供商",
+            "tips": "选择身份提供商",
+            "type": "select",
+            "key": "SSOProvider",
+            "options": [
+                { "label": "Microsoft Entra ID", "value": "microsoft", "default": true },
+                { "label": "Okta", "value": "okta" },
+                { "label": "Google", "value": "google" },
+                { "label": "企业微信", "value": "wecom" },
+                { "label": "飞书", "value": "feishu" },
+                { "label": "QQ", "value": "qq" },
+                { "label": "微信开放平台", "value": "wechat" }
+            ],
+            "validate": { "required": true }
+        },
+        {
+            "label": "接入方式",
+            "tips": "选择 SSO 协议",
+            "type": "select",
+            "key": "SSOProtocol",
+            "options": [
+                {
+                    "label": "OIDC",
+                    "value": "oidc",
+                    "default": true,
+                    "when": [{ "key": "SSOProvider", "equals": ["microsoft", "okta", "google"] }]
+                },
+                {
+                    "label": "SAML 2.0",
+                    "value": "saml2",
+                    "when": [{ "key": "SSOProvider", "equals": ["microsoft", "okta"] }]
+                },
+                {
+                    "label": "OAuth 2.0",
+                    "value": "oauth2",
+                    "when": [{ "key": "SSOProvider", "equals": ["wecom", "feishu", "qq", "wechat"] }]
+                }
+            ],
+            "validate": { "required": true }
+        },
+        {
+            "label": "SSO 服务公网地址",
+            "tips": "https://sso.example.com",
+            "type": "text",
+            "key": "SSOPublicBaseURL",
+            "validate": {
+                "required": true,
+                "validatorExpr": {
+                    "type": "pattern",
+                    "rule": "^https?://[^\\s]+$",
+                    "message": "请输入包含 http:// 或 https:// 的地址"
+                }
+            }
+        },
+
+        {
+            "label": "Microsoft Tenant ID",
+            "tips": "Microsoft Entra Directory ID",
+            "type": "text",
+            "key": "MicrosoftTenantID",
+            "when": [{ "key": "SSOProvider", "equals": ["microsoft"] }],
+            "validate": { "required": true }
+        },
+        {
+            "label": "Microsoft Client ID",
+            "tips": "Application (client) ID",
+            "type": "text",
+            "key": "MicrosoftClientID",
+            "when": [
+                { "key": "SSOProvider", "equals": ["microsoft"] },
+                { "key": "SSOProtocol", "equals": ["oidc"] }
+            ],
+            "validate": { "required": true }
+        },
+        {
+            "label": "Microsoft Client Secret",
+            "tips": "客户端密钥 Value",
+            "type": "password",
+            "key": "MicrosoftClientSecret",
+            "when": [
+                { "key": "SSOProvider", "equals": ["microsoft"] },
+                { "key": "SSOProtocol", "equals": ["oidc"] }
+            ],
+            "validate": { "required": true }
+        },
+        {
+            "label": "Microsoft SAML SSO URL",
+            "tips": "留空时根据 Tenant ID 自动生成",
+            "type": "text",
+            "key": "MicrosoftSAMLSSOURL",
+            "when": [
+                { "key": "SSOProvider", "equals": ["microsoft"] },
+                { "key": "SSOProtocol", "equals": ["saml2"] }
+            ]
+        },
+        {
+            "label": "Microsoft IdP Entity ID",
+            "tips": "留空时根据 Tenant ID 自动生成",
+            "type": "text",
+            "key": "MicrosoftSAMLIDPEntityID",
+            "when": [
+                { "key": "SSOProvider", "equals": ["microsoft"] },
+                { "key": "SSOProtocol", "equals": ["saml2"] }
+            ]
+        },
+
+        {
+            "label": "Okta 组织地址",
+            "tips": "https://example.okta.com",
+            "type": "text",
+            "key": "OktaOrgURL",
+            "when": [
+                { "key": "SSOProvider", "equals": ["okta"] },
+                { "key": "SSOProtocol", "equals": ["oidc"] }
+            ],
+            "validate": { "required": true }
+        },
+        {
+            "label": "Okta OIDC Base URL",
+            "tips": "留空时使用组织地址下的 /oauth2/default/v1",
+            "type": "text",
+            "key": "OktaOIDCBaseURL",
+            "when": [
+                { "key": "SSOProvider", "equals": ["okta"] },
+                { "key": "SSOProtocol", "equals": ["oidc"] }
+            ]
+        },
+        {
+            "label": "Okta Client ID",
+            "tips": "OIDC 应用 Client ID",
+            "type": "text",
+            "key": "OktaClientID",
+            "when": [
+                { "key": "SSOProvider", "equals": ["okta"] },
+                { "key": "SSOProtocol", "equals": ["oidc"] }
+            ],
+            "validate": { "required": true }
+        },
+        {
+            "label": "Okta Client Secret",
+            "tips": "OIDC 应用 Client Secret",
+            "type": "password",
+            "key": "OktaClientSecret",
+            "when": [
+                { "key": "SSOProvider", "equals": ["okta"] },
+                { "key": "SSOProtocol", "equals": ["oidc"] }
+            ],
+            "validate": { "required": true }
+        },
+        {
+            "label": "Okta SAML SSO URL",
+            "tips": "Okta 应用 Single Sign-On URL",
+            "type": "text",
+            "key": "OktaSAMLSSOURL",
+            "when": [
+                { "key": "SSOProvider", "equals": ["okta"] },
+                { "key": "SSOProtocol", "equals": ["saml2"] }
+            ],
+            "validate": { "required": true }
+        },
+        {
+            "label": "Okta IdP Entity ID",
+            "tips": "Okta 应用 Audience URI / IdP Issuer",
+            "type": "text",
+            "key": "OktaSAMLIDPEntityID",
+            "when": [
+                { "key": "SSOProvider", "equals": ["okta"] },
+                { "key": "SSOProtocol", "equals": ["saml2"] }
+            ],
+            "validate": { "required": true }
+        },
+
+        {
+            "label": "Google Client ID",
+            "tips": "OAuth Web 客户端 Client ID",
+            "type": "text",
+            "key": "GoogleClientID",
+            "when": [{ "key": "SSOProvider", "equals": ["google"] }],
+            "validate": { "required": true }
+        },
+        {
+            "label": "Google Client Secret",
+            "tips": "OAuth Web 客户端 Client Secret",
+            "type": "password",
+            "key": "GoogleClientSecret",
+            "when": [{ "key": "SSOProvider", "equals": ["google"] }],
+            "validate": { "required": true }
+        },
+
+        {
+            "label": "企业微信 Corp ID",
+            "tips": "企业微信企业 ID",
+            "type": "text",
+            "key": "WeComCorpID",
+            "when": [{ "key": "SSOProvider", "equals": ["wecom"] }],
+            "validate": { "required": true }
+        },
+        {
+            "label": "企业微信 Agent ID",
+            "tips": "自建应用 AgentId",
+            "type": "text",
+            "key": "WeComAgentID",
+            "when": [{ "key": "SSOProvider", "equals": ["wecom"] }],
+            "validate": { "required": true }
+        },
+        {
+            "label": "企业微信 Corp Secret",
+            "tips": "自建应用 Secret",
+            "type": "password",
+            "key": "WeComCorpSecret",
+            "when": [{ "key": "SSOProvider", "equals": ["wecom"] }],
+            "validate": { "required": true }
+        },
+        {
+            "label": "企业微信授权模式",
+            "tips": "企业微信内置浏览器使用网页授权，桌面浏览器使用扫码登录",
+            "type": "select",
+            "key": "WeComAuthorizationMode",
+            "options": [
+                { "label": "网页授权", "value": "web", "default": true },
+                { "label": "桌面扫码", "value": "qr" }
+            ],
+            "when": [{ "key": "SSOProvider", "equals": ["wecom"] }],
+            "validate": { "required": true }
+        },
+
+        {
+            "label": "飞书 App ID",
+            "tips": "飞书企业自建应用 App ID",
+            "type": "text",
+            "key": "FeishuAppID",
+            "when": [{ "key": "SSOProvider", "equals": ["feishu"] }],
+            "validate": { "required": true }
+        },
+        {
+            "label": "飞书 App Secret",
+            "tips": "飞书企业自建应用 App Secret",
+            "type": "password",
+            "key": "FeishuAppSecret",
+            "when": [{ "key": "SSOProvider", "equals": ["feishu"] }],
+            "validate": { "required": true }
+        },
+        {
+            "label": "飞书用户名映射字段",
+            "tips": "用于匹配神策平台账号",
+            "type": "select",
+            "key": "FeishuUsernameAttribute",
+            "options": [
+                { "label": "User ID", "value": "user_id", "default": true },
+                { "label": "企业邮箱", "value": "enterprise_email" },
+                { "label": "个人邮箱", "value": "email" },
+                { "label": "工号", "value": "employee_no" },
+                { "label": "Open ID", "value": "open_id" },
+                { "label": "Union ID", "value": "union_id" },
+                { "label": "手机号", "value": "mobile" },
+                { "label": "姓名", "value": "name" },
+                { "label": "英文名", "value": "en_name" }
+            ],
+            "when": [{ "key": "SSOProvider", "equals": ["feishu"] }],
+            "validate": { "required": true }
+        },
+
+        {
+            "label": "QQ App ID",
+            "tips": "QQ 互联应用 App ID",
+            "type": "text",
+            "key": "QQAppID",
+            "when": [{ "key": "SSOProvider", "equals": ["qq"] }],
+            "validate": { "required": true }
+        },
+        {
+            "label": "QQ App Key",
+            "tips": "QQ 互联应用 App Key",
+            "type": "password",
+            "key": "QQAppKey",
+            "when": [{ "key": "SSOProvider", "equals": ["qq"] }],
+            "validate": { "required": true }
+        },
+        {
+            "label": "QQ 用户名映射字段",
+            "tips": "用于匹配神策平台账号",
+            "type": "select",
+            "key": "QQUsernameAttribute",
+            "options": [
+                { "label": "OpenID", "value": "openid", "default": true },
+                { "label": "昵称", "value": "nickname" }
+            ],
+            "when": [{ "key": "SSOProvider", "equals": ["qq"] }],
+            "validate": { "required": true }
+        },
+
+        {
+            "label": "微信 App ID",
+            "tips": "微信开放平台网站应用 App ID",
+            "type": "text",
+            "key": "WeChatAppID",
+            "when": [{ "key": "SSOProvider", "equals": ["wechat"] }],
+            "validate": { "required": true }
+        },
+        {
+            "label": "微信 App Secret",
+            "tips": "微信开放平台网站应用 App Secret",
+            "type": "password",
+            "key": "WeChatAppSecret",
+            "when": [{ "key": "SSOProvider", "equals": ["wechat"] }],
+            "validate": { "required": true }
+        },
+        {
+            "label": "微信用户名映射字段",
+            "tips": "用于匹配神策平台账号",
+            "type": "select",
+            "key": "WeChatUsernameAttribute",
+            "options": [
+                { "label": "OpenID", "value": "openid", "default": true },
+                { "label": "UnionID", "value": "unionid" },
+                { "label": "昵称", "value": "nickname" }
+            ],
+            "when": [{ "key": "SSOProvider", "equals": ["wechat"] }],
+            "validate": { "required": true }
+        },
+
+        {
+            "label": "SP Entity ID",
+            "tips": "留空时使用 SSO 回调地址",
+            "type": "text",
+            "key": "SSOEntityID",
+            "when": [{ "key": "SSOProtocol", "equals": ["saml2"] }]
+        },
+        {
+            "label": "SAML Audience",
+            "tips": "留空时使用 SP Entity ID",
+            "type": "text",
+            "key": "SSOAudience",
+            "when": [{ "key": "SSOProtocol", "equals": ["saml2"] }]
+        },
+        {
+            "label": "SAML 签名证书",
+            "tips": "粘贴 IdP 提供的 X.509 签名证书内容",
+            "type": "textarea",
+            "key": "SAMLCertificate",
+            "when": [{ "key": "SSOProtocol", "equals": ["saml2"] }],
+            "validate": { "required": true }
+        },
+        {
+            "label": "启用 SAML 加密断言",
+            "tips": "仅当 IdP 返回加密 Assertion 时启用",
+            "type": "select",
+            "key": "SAMLDecryptEncryptedAssertion",
+            "options": [
+                { "label": "否", "value": "false", "default": true },
+                { "label": "是", "value": "true" }
+            ],
+            "when": [{ "key": "SSOProtocol", "equals": ["saml2"] }],
+            "validate": { "required": true }
+        },
+        {
+            "label": "SAML 解密私钥",
+            "tips": "粘贴 SP RSA 私钥 PEM",
+            "type": "textarea",
+            "key": "SAMLDecryptionPrivateKey",
+            "when": [
+                { "key": "SSOProtocol", "equals": ["saml2"] },
+                { "key": "SAMLDecryptEncryptedAssertion", "equals": ["true"] }
+            ],
+            "validate": { "required": true }
+        }
+    ],
+    "variable": [
+        { "filePath": "README.md", "type": "text" },
+        { "filePath": "settings.gradle.kts", "type": "text" },
+        { "filePath": "app/src/main/resources/application-local.yml", "type": "text" },
+        { "filePath": "app/src/main/resources/application-prod.yml", "type": "text" },
+        {
+            "filePath": "dingkai/construction_blueprint/blueprint_2_1/declarative_desc/dk_product_component.yaml.j2",
+            "type": "text"
+        }
+    ],
+    "path": [
+        { "source": "dk_sso", "valueKey": "ProjectName" }
+    ]
+}

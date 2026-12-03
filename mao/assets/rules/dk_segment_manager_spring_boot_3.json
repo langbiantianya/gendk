@@ -1,0 +1,73 @@
+{
+    "version": 1,
+    "name": "spring boot 3 分群推送服务",
+    "group": "分群推送",
+    "derived": [
+        { "key": "JdkVersion", "template": "{{ javaVersion .JdkVersion }}" },
+        { "key": "JdkVersionNumber", "template": "{{ javaVersionNumber .JdkVersion }}" },
+        { "key": "Libs", "template": "{{ gradleDependencies .JdkVersion .Libs }}" }
+    ],
+    "outputName": "{{.ProjectName}}.zip",
+    "components": [
+        {
+            "label": "项目名称",
+            "tips": "dk_segment-demo-manager",
+            "type": "text",
+            "key": "ProjectName",
+            "validate": { "required": true }
+        },
+        {
+            "label": "模块名称",
+            "tips": "demo",
+            "type": "text",
+            "key": "ModuleName",
+            "validate": { "required": true }
+        },
+        {
+            "label": "Java 版本",
+            "tips": "Java version",
+            "type": "select",
+            "key": "JdkVersion",
+            "options": [
+                { "label": "JDK 17", "value": "17", "default": true }
+            ],
+            "validate": { "required": true }
+        },
+        {
+            "label": "额外依赖",
+            "tips": "额外依赖",
+            "type": "checkbox",
+            "key": "Libs",
+            "options": [
+                { "label": "Apache Commons IO", "value": "Apache Commons IO" },
+                { "label": "Spring Boot Starter JDBC", "value": "Spring Boot Starter JDBC" },
+                { "label": "Spring Boot Starter Data JPA", "value": "Spring Boot Starter Data JPA" },
+                { "label": "MyBatis", "value": "MyBatis" },
+                { "label": "MyBatis Plus", "value": "MyBatis Plus" },
+                { "label": "Java ORM Bee", "value": "Java ORM Bee" },
+                { "label": "Hive JDBC", "value": "Hive JDBC" },
+                { "label": "MySQL Connector/J", "value": "MySQL Connector/J" },
+                { "label": "Microsoft JDBC Driver For SQL Server", "value": "Microsoft JDBC Driver For SQL Server" },
+                { "label": "PostgreSQL JDBC Driver", "value": "PostgreSQL JDBC Driver" },
+                { "label": "Oracle JDBC Driver", "value": "Oracle JDBC Driver" }
+            ]
+        }
+    ],
+    "variable": [
+        { "filePath": "README.md", "type": "text" },
+        { "filePath": "build.gradle.kts", "type": "text" },
+        { "filePath": "settings.gradle.kts", "type": "text" },
+        { "filePath": "src/main/resources/application.yaml", "type": "text" },
+        { "filePath": "dingkai/moduleName/bin/run.sh", "type": "text" },
+        { "filePath": "dingkai/moduleName/bin/start_web.sh", "type": "text" },
+        { "filePath": "dingkai/construction_blueprint/blueprint_2_1/declarative_desc/dk_product_component.yaml.j2", "type": "text" },
+        { "filePath": "dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_ProjectName-api-backend-conf.j2", "type": "text" },
+        { "filePath": "dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_ProjectName-nginx-conf.j2", "type": "text" },
+        { "filePath": "dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_ProjectName.py", "type": "text" }
+    ],
+    "path": [
+        { "source": "moduleName", "valueKey": "ModuleName" },
+        { "source": "ProjectName", "valueKey": "ProjectName" },
+        { "source": "gitignore", "target": ".gitignore" }
+    ]
+}

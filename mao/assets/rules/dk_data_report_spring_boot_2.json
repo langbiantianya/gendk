@@ -1,0 +1,66 @@
+{
+    "version": 1,
+    "name": "spring boot 2 数据上报",
+    "group": "数据上报",
+    "outputName": "{{.ProjectName}}.zip",
+    "derived": [
+        { "key": "JdkVersion", "template": "{{ javaVersion .JdkVersion }}" },
+        { "key": "JdkVersionNumber", "template": "{{ javaVersionNumber .JdkVersion }}" }
+    ],
+    "components": [
+        {
+            "label": "项目名称",
+            "tips": "dk_demo_data_report",
+            "type": "text",
+            "key": "ProjectName",
+            "validate": { "required": true }
+        },
+        {
+            "label": "模块名称",
+            "tips": "demo_data_report",
+            "type": "text",
+            "key": "ModuleName",
+            "validate": { "required": true }
+        },
+        {
+            "label": "Java 版本",
+            "tips": "Java version",
+            "type": "select",
+            "key": "JdkVersion",
+            "options": [
+                { "label": "JDK 1.8", "value": "8", "default": true },
+                { "label": "JDK 17", "value": "17" }
+            ],
+            "validate": { "required": true }
+        },
+        {
+            "label": "nginx渲染模板",
+            "tips": "是否生成 nginx 蓝图文件",
+            "type": "select",
+            "key": "EnableNginx",
+            "options": [
+                { "label": "是", "value": "true" },
+                { "label": "否", "value": "false", "default": true }
+            ],
+            "validate": { "required": true }
+        }
+    ],
+    "variable": [
+        { "filePath": "README.md", "type": "text" },
+        { "filePath": "settings.gradle.kts", "type": "text" },
+        { "filePath": "buildSrc/build.gradle.kts", "type": "text" },
+        { "filePath": "buildSrc/src/main/kotlin/kotlin-jvm.gradle.kts", "type": "text" },
+        { "filePath": "app/build.gradle.kts", "type": "text" },
+        { "filePath": "app/src/main/resources/application.yaml", "type": "text" },
+        { "filePath": "dingkai/moduleName/bin/run.sh", "type": "text" },
+        { "filePath": "dingkai/moduleName/bin/start_web.sh", "type": "text" },
+        { "filePath": "dingkai/construction_blueprint/blueprint_2_1/declarative_desc/dk_product_component.yaml.j2", "type": "text" },
+        { "filePath": "dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_ProjectName-api-backend-conf.j2", "type": "text" },
+        { "filePath": "dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_ProjectName-nginx-conf.j2", "type": "text" }
+    ],
+    "path": [
+        { "source": "moduleName", "valueKey": "ModuleName" },
+        { "source": "ProjectName", "valueKey": "ProjectName" },
+        { "source": "blueprint_2_1/data/template/nginx", "whenKey": "EnableNginx", "whenValues": ["true"] }
+    ]
+}

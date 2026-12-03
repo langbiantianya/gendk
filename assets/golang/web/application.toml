@@ -1,8 +1,0 @@
-[application]
-name="{{.ModuleName}}"
-version="1.0"
-description="定开web模块"
-[server]
-host = "0.0.0.0"
-port = 9730
-mode = "debug"
