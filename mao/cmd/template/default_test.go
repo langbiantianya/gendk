@@ -17,7 +17,7 @@ func sampleData(rule rules.RuleData) map[string]any {
 	data := map[string]any{
 		"ProjectName":      "dk_test",
 		"ModuleName":       "demo",
-		"ServerPort":       "19090",
+		"ServerPort":       "9750",
 		"JdkVersion":       "VERSION_17",
 		"JdkVersionNumber": "17",
 		"EnableNginx":      "true",
@@ -227,7 +227,7 @@ func TestSpringBootServerPortRendering(t *testing.T) {
 				if !ok {
 					t.Fatalf("缺少配置或蓝图文件: %s", configPath)
 				}
-				if !strings.Contains(string(config), "port: 19090") {
+				if !strings.Contains(string(config), "port: 9750") {
 					t.Errorf("%s 没有使用输入的端口:\n%s", configPath, config)
 				}
 			}
@@ -264,7 +264,7 @@ func TestGoWebServerPortRendering(t *testing.T) {
 		if !ok {
 			t.Fatalf("缺少配置或蓝图文件: %s", configPath)
 		}
-		if !strings.Contains(string(config), "19090") {
+		if !strings.Contains(string(config), "9750") {
 			t.Errorf("%s 没有使用输入的端口:\n%s", configPath, config)
 		}
 	}
