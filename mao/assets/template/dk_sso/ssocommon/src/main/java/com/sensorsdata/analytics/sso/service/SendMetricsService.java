@@ -1,5 +1,9 @@
 package com.sensorsdata.analytics.sso.service;
 
 public interface SendMetricsService {
-    public void send();
+    void send(String flow, String errorType);
+
+    default void send() {
+        send("callback", "unknown");
+    }
 }

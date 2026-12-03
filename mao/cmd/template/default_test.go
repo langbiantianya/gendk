@@ -190,7 +190,13 @@ func TestConditionalNginxAndGeneratedFiles(t *testing.T) {
 	}
 	ssoFiles := zipFiles(t, mustGenerate(t, NewTemplate(ssoVisibleSampleData("microsoft", "saml2"), ssoRule)))
 	config := string(ssoFiles["app/src/main/resources/application-local.yml"])
-	for _, expected := range []string{`provider: "microsoft"`, `protocol: "saml2"`, "tenant-id", "CERTIFICATE"} {
+	for _, expected := range []string{
+		`provider: "microsoft"`,
+		`protocol: "saml2"`,
+		"tenant-id",
+		"CERTIFICATE",
+		`display_name_attribute: "http://schemas.microsoft.com/identity/claims/displayname"`,
+	} {
 		if !strings.Contains(config, expected) {
 			t.Errorf("SAML 配置缺少 %q:\n%s", expected, config)
 		}
@@ -201,6 +207,35 @@ func TestConditionalNginxAndGeneratedFiles(t *testing.T) {
 	product := string(ssoFiles["dingkai/construction_blueprint/blueprint_2_1/declarative_desc/dk_product_component.yaml.j2"])
 	if !strings.Contains(product, "name: dk_test") || !strings.Contains(product, "program/dk_test/sso/bin/run.sh") {
 		t.Errorf("产品组件没有使用输入的项目名称:\n%s", product)
+	}
+
+	appConfig := string(ssoFiles["app/src/main/resources/application.yml"])
+	for _, expected := range []string{
+		"import: classpath:application-ssocommon.yml",
+		"product: sdd",
+		"module: sso",
+		"role: sso",
+	} {
+		if !strings.Contains(appConfig, expected) {
+			t.Errorf("SSO 主配置缺少 %q:\n%s", expected, appConfig)
+		}
+	}
+
+	prodConfig := string(ssoFiles["app/src/main/resources/application-prod.yml"])
+	if !strings.Contains(prodConfig, `send_metrics: "${SEND_METRICS:true}"`) {
+		t.Errorf("SSO 生产监控未默认启用:\n%s", prodConfig)
+	}
+
+	commonConfig := string(ssoFiles["ssocommon/src/main/resources/application-ssocommon.yml"])
+	for _, expected := range []string{
+		"enabled: false",
+		"PUSHGATEWAY_HOSTS_FILE:/etc/hosts",
+		"port: 8315",
+		"push-rate: 15s",
+	} {
+		if !strings.Contains(commonConfig, expected) {
+			t.Errorf("SSO 多节点监控配置缺少 %q:\n%s", expected, commonConfig)
+		}
 	}
 }
 

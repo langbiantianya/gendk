@@ -2,6 +2,7 @@ package com.sensorsdata.analytics.sso.controller;
 
 import com.sensorsdata.analytics.sso.config.LoginConfig;
 import com.sensorsdata.analytics.sso.model.OAuthTokenResponse;
+import com.sensorsdata.analytics.sso.service.SendMetricsService;
 import com.sensorsdata.analytics.sso.service.impl.OAuthCompatibilityTokenStore;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class OAuthCompatibilityController {
     private final OAuthCompatibilityTokenStore tokenStore;
     private final LoginConfig loginConfig;
+    private final SendMetricsService sendMetricsService;
 
     @PostMapping("/sso/token")
     public OAuthTokenResponse token(
@@ -56,6 +58,7 @@ public class OAuthCompatibilityController {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public Map<String, Object> badRequest(IllegalArgumentException exception) {
         log.warn("SSO_ENDPOINT_TOKEN_FAILED message={}", exception.getMessage());
+        sendMetricsService.send("token", "oauth_token_invalid_grant");
         return Map.of(
                 "error", "invalid_grant",
                 "error_description", exception.getMessage());

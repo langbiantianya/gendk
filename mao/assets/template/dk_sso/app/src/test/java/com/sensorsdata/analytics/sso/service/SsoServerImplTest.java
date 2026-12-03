@@ -14,9 +14,11 @@ import com.sensorsdata.analytics.sso.api.sso.SsoUserProfile;
 import com.sensorsdata.analytics.sso.api.wechat.OAuth2WeChatSsoProvider;
 import com.sensorsdata.analytics.sso.api.wecom.OAuth2WeComSsoProvider;
 import com.sensorsdata.analytics.sso.config.SsoConfig;
+import com.sensorsdata.analytics.sso.metrics.SsoBizMetrics;
 import com.sensorsdata.analytics.sso.model.CheckPasswordResult;
 import com.sensorsdata.analytics.sso.model.CheckTokenResult;
 import com.sensorsdata.analytics.sso.model.LoginServerUserInfo;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -29,7 +31,7 @@ class SsoServerImplTest {
         SsoConfig config = config();
         SsoProviderRegistry registry = new SsoProviderRegistry(
                 config, List.of(new OidcMicrosoftSsoProvider(config)));
-        SsoServerImpl verifier = new SsoServerImpl(registry);
+        SsoServerImpl verifier = new SsoServerImpl(registry, metrics());
 
         MockHttpServletRequest authorize = new MockHttpServletRequest(
                 "GET", "/sso/authorize");
@@ -55,8 +57,9 @@ class SsoServerImplTest {
         config.getWecom().setCorpId("ww-test-corp");
         config.getWecom().setAgentId("1000002");
         config.getWecom().getOauth().setCorpSecret("corp-secret");
-        SsoServerImpl verifier = new SsoServerImpl(new SsoProviderRegistry(
-                config, List.of(new OAuth2WeComSsoProvider(config))));
+        SsoServerImpl verifier = new SsoServerImpl(
+                new SsoProviderRegistry(config, List.of(new OAuth2WeComSsoProvider(config))),
+                metrics());
         MockHttpServletRequest authorize = new MockHttpServletRequest(
                 "GET", "/sso/authorize");
         authorize.addParameter(
@@ -81,8 +84,9 @@ class SsoServerImplTest {
         config.setCallback("https://sso.example.com/sso/login");
         config.getWechat().setAppId("wx-test-app");
         config.getWechat().setAppSecret("wx-test-secret");
-        SsoServerImpl verifier = new SsoServerImpl(new SsoProviderRegistry(
-                config, List.of(new OAuth2WeChatSsoProvider(config))));
+        SsoServerImpl verifier = new SsoServerImpl(
+                new SsoProviderRegistry(config, List.of(new OAuth2WeChatSsoProvider(config))),
+                metrics());
         MockHttpServletRequest authorize = new MockHttpServletRequest(
                 "GET", "/sso/authorize");
         authorize.addParameter(
@@ -111,7 +115,8 @@ class SsoServerImplTest {
                                 "subject", "alice@example.com", "Alice", "alice@example.com"),
                         "https://platform.example.com/success"));
         SsoServerImpl verifier = new SsoServerImpl(
-                new SsoProviderRegistry(config, List.of(provider)));
+                new SsoProviderRegistry(config, List.of(provider)),
+                metrics());
 
         MockHttpServletRequest callback = new MockHttpServletRequest(
                 "GET", "/sso/login");
@@ -132,7 +137,7 @@ class SsoServerImplTest {
         SsoConfig config = config();
         SsoProviderRegistry registry = new SsoProviderRegistry(
                 config, List.of(new OidcMicrosoftSsoProvider(config)));
-        SsoServerImpl verifier = new SsoServerImpl(registry);
+        SsoServerImpl verifier = new SsoServerImpl(registry, metrics());
 
         assertThat(verifier.checkPassword(new LoginServerUserInfo(), "default")).isNull();
     }
@@ -147,5 +152,9 @@ class SsoServerImplTest {
                 "https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0");
         config.getMicrosoft().getOidc().setClientId("client-id");
         return config;
+    }
+
+    private static SsoBizMetrics metrics() {
+        return new SsoBizMetrics(new SimpleMeterRegistry());
     }
 }

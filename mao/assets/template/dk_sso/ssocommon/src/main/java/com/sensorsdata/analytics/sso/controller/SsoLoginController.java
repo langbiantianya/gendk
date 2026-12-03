@@ -4,6 +4,7 @@ import com.sensorsdata.analytics.sso.model.CheckTokenResult;
 import com.sensorsdata.analytics.sso.model.CheckPasswordResult;
 import com.sensorsdata.analytics.sso.model.LoginServerUserInfo;
 import com.sensorsdata.analytics.sso.service.LoginService;
+import com.sensorsdata.analytics.sso.service.SendMetricsService;
 import com.sensorsdata.analytics.sso.service.SsoVerifier;
 import com.sensorsdata.analytics.sso.service.UserInfoService;
 import com.sensorsdata.analytics.sso.service.impl.OAuthCompatibilityTokenStore;
@@ -30,6 +31,7 @@ public class SsoLoginController {
     private final UserInfoService userInfoService;
     private final OAuthCompatibilityTokenStore tokenStore;
     private final ObjectMapper objectMapper;
+    private final SendMetricsService sendMetricsService;
 
     @RequestMapping("/sso/login")
     public ResponseEntity<String> login(
@@ -41,8 +43,12 @@ public class SsoLoginController {
             log.info("SSO_ENDPOINT_LOGIN_END status={}",
                     result == null ? "none" : result.getStatusCode());
             return result;
+        } catch (IllegalArgumentException e) {
+            log.warn("SSO_ENDPOINT_LOGIN_BAD_REQUEST", e);
+            throw e;
         } catch (RuntimeException e) {
             log.error("SSO_ENDPOINT_LOGIN_FAILED", e);
+            sendMetricsService.send("callback", "login_unexpected_error");
             throw e;
         }
     }
@@ -53,9 +59,19 @@ public class SsoLoginController {
         log.info("SSO_ENDPOINT_AUTHORIZE_START redirectUriPresent={}, responseType={}",
                 StringUtils.isNotBlank(request.getParameter("redirect_uri")),
                 request.getParameter("response_type"));
-        CheckTokenResult result = ssoVerifier.startAuthorization(request, response);
-        if (result == null || result.getResponse() == null) {
-            throw new IllegalStateException("SSO verifier did not return a redirect response");
+        CheckTokenResult result;
+        try {
+            result = ssoVerifier.startAuthorization(request, response);
+            if (result == null || result.getResponse() == null) {
+                throw new IllegalStateException("SSO verifier did not return a redirect response");
+            }
+        } catch (IllegalArgumentException e) {
+            log.warn("SSO_ENDPOINT_AUTHORIZE_BAD_REQUEST", e);
+            throw e;
+        } catch (RuntimeException e) {
+            log.error("SSO_ENDPOINT_AUTHORIZE_FAILED", e);
+            sendMetricsService.send("authorize", "authorize_fail");
+            throw e;
         }
         log.info("SSO_ENDPOINT_AUTHORIZE_END target={}",
                 result.getResponse().getHeaders().getLocation() == null
@@ -97,11 +113,25 @@ public class SsoLoginController {
 
     @ExceptionHandler(IllegalArgumentException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public Map<String, Object> badRequest(IllegalArgumentException exception) {
+    public Map<String, Object> badRequest(
+            HttpServletRequest request,
+            IllegalArgumentException exception) {
         log.warn("SSO_ENDPOINT_BAD_REQUEST message={}", exception.getMessage());
+        recordBadRequestMetric(request);
         return Map.of(
                 "error", "invalid_request",
                 "error_description", exception.getMessage());
+    }
+
+    private void recordBadRequestMetric(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        if (path.endsWith("/authorize")) {
+            sendMetricsService.send("authorize", "authorize_fail");
+        } else if (path.endsWith("/login")) {
+            sendMetricsService.send("callback", "login_invalid_request");
+        } else {
+            sendMetricsService.send("userinfo", "sso_userinfo_invalid_request");
+        }
     }
 
     private static String resolveBearerToken(HttpServletRequest request) {

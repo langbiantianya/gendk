@@ -11,6 +11,7 @@ import com.sensorsdata.analytics.sso.model.CheckPasswordResult;
 import com.sensorsdata.analytics.sso.model.CheckTokenResult;
 import com.sensorsdata.analytics.sso.model.OAuthTokenResponse;
 import com.sensorsdata.analytics.sso.service.LoginService;
+import com.sensorsdata.analytics.sso.service.SendMetricsService;
 import com.sensorsdata.analytics.sso.service.SsoVerifier;
 import com.sensorsdata.analytics.sso.service.UserInfoService;
 import com.sensorsdata.analytics.sso.service.impl.OAuthCompatibilityTokenStore;
@@ -34,13 +35,15 @@ class OAuthCompatibilityControllerTest {
         OAuthCompatibilityTokenStore tokenStore =
                 new OAuthCompatibilityTokenStore(hazelcastProvider);
         OAuthCompatibilityController controller =
-                new OAuthCompatibilityController(tokenStore, new LoginConfig());
+                new OAuthCompatibilityController(
+                        tokenStore, new LoginConfig(), mock(SendMetricsService.class));
         SsoLoginController ssoLoginController = new SsoLoginController(
                 mock(LoginService.class),
                 mock(SsoVerifier.class),
                 mock(UserInfoService.class),
                 tokenStore,
-                mock(ObjectMapper.class));
+                mock(ObjectMapper.class),
+                mock(SendMetricsService.class));
 
         CheckTokenResult userInfo = new CheckTokenResult("alice@example.com");
         userInfo.setUserCname("Alice");
@@ -100,7 +103,8 @@ class OAuthCompatibilityControllerTest {
                         mock(SsoVerifier.class),
                         userInfoService,
                         tokenStore,
-                        mock(ObjectMapper.class));
+                        mock(ObjectMapper.class),
+                        mock(SendMetricsService.class));
         CheckPasswordResult expected = new CheckPasswordResult("alice@example.com");
         when(userInfoService.userInfo(
                 org.mockito.ArgumentMatchers.argThat(user ->
@@ -130,7 +134,8 @@ class OAuthCompatibilityControllerTest {
                 verifier,
                 mock(UserInfoService.class),
                 tokenStore,
-                mock(ObjectMapper.class));
+                mock(ObjectMapper.class),
+                mock(SendMetricsService.class));
         MockHttpServletRequest request = new MockHttpServletRequest(
                 "GET", "/sso/authorize");
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -146,5 +151,56 @@ class OAuthCompatibilityControllerTest {
 
         assertThat(result).isSameAs(redirect);
         verify(verifier).startAuthorization(request, response);
+    }
+
+    @Test
+    void recordsInvalidTokenRequestAsBusinessFailure() {
+        SendMetricsService metrics = mock(SendMetricsService.class);
+        OAuthCompatibilityController controller = new OAuthCompatibilityController(
+                mock(OAuthCompatibilityTokenStore.class),
+                new LoginConfig(),
+                metrics);
+
+        controller.badRequest(new IllegalArgumentException("invalid code"));
+
+        verify(metrics).send("token", "oauth_token_invalid_grant");
+    }
+
+    @Test
+    void recordsInvalidUserInfoRequestAsBusinessFailure() {
+        SendMetricsService metrics = mock(SendMetricsService.class);
+        SsoLoginController controller = new SsoLoginController(
+                mock(LoginService.class),
+                mock(SsoVerifier.class),
+                mock(UserInfoService.class),
+                mock(OAuthCompatibilityTokenStore.class),
+                mock(ObjectMapper.class),
+                metrics);
+
+        MockHttpServletRequest request = new MockHttpServletRequest(
+                "POST", "/sso/userinfo");
+
+        controller.badRequest(request, new IllegalArgumentException("invalid token"));
+
+        verify(metrics).send("userinfo", "sso_userinfo_invalid_request");
+    }
+
+    @Test
+    void classifiesAuthorizeBadRequestWithoutCountingUserInfo() {
+        SendMetricsService metrics = mock(SendMetricsService.class);
+        SsoLoginController controller = new SsoLoginController(
+                mock(LoginService.class),
+                mock(SsoVerifier.class),
+                mock(UserInfoService.class),
+                mock(OAuthCompatibilityTokenStore.class),
+                mock(ObjectMapper.class),
+                metrics);
+        MockHttpServletRequest request = new MockHttpServletRequest(
+                "GET", "/sso/authorize");
+
+        controller.badRequest(request, new IllegalArgumentException("missing redirect_uri"));
+
+        verify(metrics).send("authorize", "authorize_fail");
+        org.mockito.Mockito.verifyNoMoreInteractions(metrics);
     }
 }
