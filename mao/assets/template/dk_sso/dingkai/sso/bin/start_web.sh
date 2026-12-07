@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
-
 export WEB_JVM_MEMORY=512
+JAVA="${JAVA:-java}"
 LOG_PATH="."
 if [ $# -ge 1 ]; then
     LOG_PATH=$1

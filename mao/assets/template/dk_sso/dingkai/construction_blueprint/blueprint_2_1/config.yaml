@@ -2,10 +2,11 @@ hosts:
   # 根据 sso 的 application.yml 配置文件中的是否高可用来动态生成节点
   # 如果开了高可用，则选在所有 sbp 的 web 节点
   # 如果没开，则选择当前节点
-  type: sso
+  type: default
   port: 8112
   host_name:
-    - hybrid01
+    prod:
+      - hybrid01
 #hosts:
 #  type: default
 #  # 端口，生成 nginx backend 使用
