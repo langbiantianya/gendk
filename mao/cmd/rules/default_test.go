@@ -51,6 +51,31 @@ func TestValidateRuleData(t *testing.T) {
 	if err := validateRuleData(invalidGlob); err == nil {
 		t.Fatal("无效通配符应该校验失败")
 	}
+
+	dynamicRule := validRule()
+	dynamicRule.FileName = "dk_sso"
+	dynamicRule.Components = append(dynamicRule.Components, Component{
+		Label: "SSO 环境配置",
+		Type:  "sso-environments",
+		Key:   "SSOEnvironments",
+	})
+	dynamicRule.DynamicFiles = []DynamicFileRule{
+		{
+			Template:     "app/src/main/resources/application-environment.yml.tpl",
+			ItemsKey:     "SSOEnvironments",
+			PathTemplate: "app/src/main/resources/application-{{.Env.Name}}.yml",
+		},
+	}
+	if err := validateRuleData(dynamicRule); err != nil {
+		t.Fatalf("合法动态文件规则校验失败: %v", err)
+	}
+	invalidDynamic := dynamicRule
+	invalidDynamic.DynamicFiles = []DynamicFileRule{
+		{Template: "missing.yml.tpl", ItemsKey: "SSOEnvironments", PathTemplate: "output.yml"},
+	}
+	if err := validateRuleData(invalidDynamic); err == nil {
+		t.Fatal("不存在的动态文件模板应该校验失败")
+	}
 }
 
 func TestDingkaiWebServerPortValidationRange(t *testing.T) {

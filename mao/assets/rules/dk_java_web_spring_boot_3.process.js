@@ -3,7 +3,8 @@
 	if (!runtime) {
 		throw new Error('Go 规则运行时未加载');
 	}
+	const ruleRuntime = runtime.getRuntime('dk_java_web_spring_boot_3');
 	runtime.registerProcess('dk_java_web_spring_boot_3', ({ values }) =>
-		runtime.helpers.processJavaValues(values)
+		ruleRuntime.processValues(values)
 	);
 })();

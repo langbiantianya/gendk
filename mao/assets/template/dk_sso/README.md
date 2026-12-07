@@ -97,9 +97,10 @@ sequenceDiagram
 
 ## 通用配置
 
-运行时配置按环境分别维护在 `app/src/main/resources/application.yml`、
-`application-local.yml`、`application-prod.yml` 等文件中。提供商配置直接写入当前环境对应的
-配置文件，不使用环境变量覆盖；每个文件只保留实际启用的提供商配置，不要复制未使用提供商的整段配置。
+运行时公共配置位于 `app/src/main/resources/application.yml`。生成器允许添加任意数量的
+SSO 环境，并为每个环境生成独立的 `application-<环境名>.yml`，例如
+`application-local.yml`、`application-poc.yml`、`application-prod.yml`。每个环境可分别
+选择 IdP 提供商、接入方式，并填写公网地址、客户端凭据和 SAML 材料。
 
 ```yaml
 sso:
@@ -107,6 +108,9 @@ sso:
   protocol: oidc
   callback: https://sso.example.com/api/sso/login
 ```
+
+部署时 `dingkai/*/bin/run.sh` 根据 `config.yaml` 的 `hosts.host_name` 识别环境键，
+并通过 `--spring.profiles.active` 加载同名 `application-<环境名>.yml`。
 
 | 配置           | 用途                                                                                         |
 | -------------- | -------------------------------------------------------------------------------------------- |

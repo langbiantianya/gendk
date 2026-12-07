@@ -5,6 +5,7 @@
 	import FileInputField from '$lib/component/FileInputField.svelte';
 	import InputField from '$lib/component/InputField.svelte';
 	import SelectField from '$lib/component/SelectField.svelte';
+	import SsoEnvironmentsField from '$lib/component/SsoEnvironmentsField.svelte';
 	import TextareaField from '$lib/component/TextareaField.svelte';
 	import { componentVisible, defaultFormValues, normalizeSelectValues } from '$lib/form';
 
@@ -181,7 +182,9 @@
 	class="flex min-h-dvh w-full justify-center bg-cover bg-center bg-fixed bg-no-repeat px-4 py-8"
 	style:background-image={`linear-gradient(rgba(15, 23, 42, 0.58), rgba(15, 23, 42, 0.58)), url("${backgrounds[backgroundIndex]}")`}
 >
-	<div class="w-full max-w-lg self-start rounded-2xl bg-base-100 p-6 shadow-xl">
+	<div
+		class={`w-full self-start rounded-2xl bg-base-100 p-6 shadow-xl ${selectedRule?.fileName === 'dk_sso' ? 'max-w-3xl' : 'max-w-lg'}`}
+	>
 		<h1 class="mb-6 text-2xl font-bold sm:text-3xl">application initializr</h1>
 
 		<div class="mb-6 grid gap-4">
@@ -277,6 +280,8 @@
 										{formValues}
 										onchange={(values) => updateFormValue(component.key, values)}
 									/>
+								{:else if component.type === 'sso-environments'}
+									<SsoEnvironmentsField data={component} />
 								{/if}
 							</div>
 						{/each}

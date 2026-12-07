@@ -23,6 +23,8 @@ type RuleData struct {
 	Variable []VariableRule `json:"variable"`
 	// 路径/文件名替换（对应 JSON 中的 "path" 字段）
 	Path []PathRule `json:"path"`
+	// 动态文件根据表单中的列表逐项渲染（对应 JSON 中的 "dynamicFiles" 字段）
+	DynamicFiles []DynamicFileRule `json:"dynamicFiles,omitempty"`
 }
 
 // type Type string
@@ -89,4 +91,11 @@ type PathRule struct {
 	ValueKey   string   `json:"valueKey,omitempty"`   // 使用表单值替换 Source
 	WhenKey    string   `json:"whenKey,omitempty"`    // 可选条件字段
 	WhenValues []string `json:"whenValues,omitempty"` // 条件字段的允许值
+}
+
+// DynamicFileRule 根据表单列表逐项渲染并生成文件。
+type DynamicFileRule struct {
+	Template     string `json:"template"`
+	ItemsKey     string `json:"itemsKey"`
+	PathTemplate string `json:"pathTemplate"`
 }

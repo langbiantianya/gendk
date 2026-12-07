@@ -219,6 +219,9 @@ func TestConditionalNginxAndGeneratedFiles(t *testing.T) {
 	if strings.Contains(config, `provider: "okta"`) {
 		t.Errorf("SAML 配置包含未选择的 Okta 配置:\n%s", config)
 	}
+	if _, ok := ssoFiles["app/src/main/resources/application-environment.yml.tpl"]; ok {
+		t.Error("SSO 模板不应把动态配置模板写入 ZIP")
+	}
 	product := string(ssoFiles["dingkai/construction_blueprint/blueprint_2_1/declarative_desc/dk_product_component.yaml.j2"])
 	if !strings.Contains(product, "name: dk_test") || !strings.Contains(product, "program/dk_test/sso/bin/run.sh") {
 		t.Errorf("产品组件没有使用输入的项目名称:\n%s", product)
@@ -237,9 +240,9 @@ func TestConditionalNginxAndGeneratedFiles(t *testing.T) {
 		}
 	}
 
-	prodConfig := string(ssoFiles["app/src/main/resources/application-prod.yml"])
-	if !strings.Contains(prodConfig, `send_metrics: "${SEND_METRICS:true}"`) {
-		t.Errorf("SSO 生产监控未默认启用:\n%s", prodConfig)
+	pocConfig := string(ssoFiles["app/src/main/resources/application-poc.yml"])
+	if !strings.Contains(pocConfig, `send_metrics: "${SEND_METRICS:true}"`) {
+		t.Errorf("SSO poc 环境监控未按配置启用:\n%s", pocConfig)
 	}
 
 	commonConfig := string(ssoFiles["ssocommon/src/main/resources/application-ssocommon.yml"])
@@ -631,8 +634,34 @@ func TestGeneratedGoWebScriptsShellSyntax(t *testing.T) {
 	}
 }
 
-func ssoSampleData(provider, protocol string) map[string]any {
+func ssoEnvironmentData(name string, data map[string]any, sendMetrics bool) map[string]any {
+	environment := make(map[string]any, len(data)+2)
+	for key, value := range data {
+		switch key {
+		case "ProjectName", "SSOProvider", "SSOProtocol":
+			continue
+		}
+		environment[key] = value
+	}
+	environment["Name"] = name
+	environment["Provider"] = data["SSOProvider"]
+	environment["Protocol"] = data["SSOProtocol"]
+	environment["SendMetrics"] = sendMetrics
+	return environment
+}
+
+func ssoEnvironmentSampleData(data map[string]any) map[string]any {
 	return map[string]any{
+		"ProjectName": data["ProjectName"],
+		"SSOEnvironments": []any{
+			ssoEnvironmentData("local", data, false),
+			ssoEnvironmentData("poc", data, true),
+		},
+	}
+}
+
+func ssoSampleData(provider, protocol string) map[string]any {
+	return ssoEnvironmentSampleData(map[string]any{
 		"ProjectName":                   "dk_test",
 		"SSOProvider":                   provider,
 		"SSOProtocol":                   protocol,
@@ -669,7 +698,7 @@ func ssoSampleData(provider, protocol string) map[string]any {
 		"SAMLCertificate":               "CERTIFICATE",
 		"SAMLDecryptEncryptedAssertion": "false",
 		"SAMLDecryptionPrivateKey":      "",
-	}
+	})
 }
 
 func ssoVisibleSampleData(provider, protocol string) map[string]any {
@@ -727,7 +756,7 @@ func ssoVisibleSampleData(provider, protocol string) map[string]any {
 		data["WeChatAppSecret"] = "wechat-app-secret"
 		data["WeChatUsernameAttribute"] = "openid"
 	}
-	return data
+	return ssoEnvironmentSampleData(data)
 }
 
 func TestSSOProviderConfigurations(t *testing.T) {
@@ -749,20 +778,65 @@ func TestSSOProviderConfigurations(t *testing.T) {
 	for _, combination := range combinations {
 		t.Run(combination[0]+"-"+combination[1], func(t *testing.T) {
 			files := zipFiles(t, mustGenerate(t, NewTemplate(ssoVisibleSampleData(combination[0], combination[1]), rule)))
-			config := string(files["app/src/main/resources/application-prod.yml"])
-			if !strings.Contains(config, `provider: "`+combination[0]+`"`) ||
-				!strings.Contains(config, `protocol: "`+combination[1]+`"`) {
-				t.Fatalf("配置中的 provider/protocol 不正确:\n%s", config)
-			}
-			if !strings.Contains(config, `callback: "https://sso.example.com/api/sso/login"`) {
-				t.Fatalf("配置中的 callback 不正确:\n%s", config)
-			}
-			for _, provider := range []string{"microsoft", "okta", "google", "wecom", "feishu", "qq", "wechat"} {
-				if provider != combination[0] && strings.Contains(config, "\n  "+provider+":") {
-					t.Fatalf("配置包含未选择的 %s 提供商配置:\n%s", provider, config)
+			for _, environment := range []string{"local", "poc"} {
+				config := string(files["app/src/main/resources/application-"+environment+".yml"])
+				if !strings.Contains(config, `provider: "`+combination[0]+`"`) ||
+					!strings.Contains(config, `protocol: "`+combination[1]+`"`) {
+					t.Fatalf("%s 配置中的 provider/protocol 不正确:\n%s", environment, config)
+				}
+				if !strings.Contains(config, `callback: "https://sso.example.com/api/sso/login"`) {
+					t.Fatalf("%s 配置中的 callback 不正确:\n%s", environment, config)
+				}
+				for _, provider := range []string{"microsoft", "okta", "google", "wecom", "feishu", "qq", "wechat"} {
+					if provider != combination[0] && strings.Contains(config, "\n  "+provider+":") {
+						t.Fatalf("%s 配置包含未选择的 %s 提供商配置:\n%s", environment, provider, config)
+					}
 				}
 			}
 		})
+	}
+}
+
+func TestSSOMultiEnvironmentConfigurations(t *testing.T) {
+	rule, err := rules.MaoRules.GetRules("SSO 接入服务")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := ssoVisibleSampleData("microsoft", "oidc")
+	environments := data["SSOEnvironments"].([]any)
+	local := environments[0].(map[string]any)
+	local["SSOCallbackURL"] = "https://local-sso.example.com/api/sso/login"
+	local["MicrosoftClientID"] = "local-client-id"
+	local["MicrosoftClientSecret"] = "local-client-secret"
+	poc := environments[1].(map[string]any)
+	poc["SSOCallbackURL"] = "https://poc-sso.example.com/api/sso/login"
+	poc["MicrosoftClientID"] = "poc-client-id"
+	poc["MicrosoftClientSecret"] = "poc-client-secret"
+
+	files := zipFiles(t, mustGenerate(t, NewTemplate(data, rule)))
+	localConfig := string(files["app/src/main/resources/application-local.yml"])
+	pocConfig := string(files["app/src/main/resources/application-poc.yml"])
+
+	for _, expected := range []string{
+		`callback: "https://local-sso.example.com/api/sso/login"`,
+		`client_id: "local-client-id"`,
+		`client_secret: "local-client-secret"`,
+	} {
+		if !strings.Contains(localConfig, expected) {
+			t.Errorf("local 环境配置缺少 %q:\n%s", expected, localConfig)
+		}
+	}
+	for _, expected := range []string{
+		`callback: "https://poc-sso.example.com/api/sso/login"`,
+		`client_id: "poc-client-id"`,
+		`client_secret: "poc-client-secret"`,
+	} {
+		if !strings.Contains(pocConfig, expected) {
+			t.Errorf("poc 环境配置缺少 %q:\n%s", expected, pocConfig)
+		}
+	}
+	if strings.Contains(localConfig, "poc-client") || strings.Contains(pocConfig, "local-client") {
+		t.Error("local 和 poc 环境凭据发生串用")
 	}
 }
 

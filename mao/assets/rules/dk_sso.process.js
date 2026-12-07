@@ -3,5 +3,6 @@
 	if (!runtime) {
 		throw new Error('Go 规则运行时未加载');
 	}
-	runtime.registerProcess('dk_sso', ({ values }) => runtime.helpers.processSsoValues(values));
+	const ruleRuntime = runtime.getRuntime('dk_sso');
+	runtime.registerProcess('dk_sso', ({ values }) => ruleRuntime.processValues(values));
 })();

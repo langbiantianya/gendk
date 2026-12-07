@@ -13,6 +13,7 @@ import (
 
 var hookRuntimeOnce sync.Once
 var hookRuntimeErr error
+var loadedRuntimeRules = make(map[string]bool)
 var loadedProcessRules = make(map[string]bool)
 var loadedRenderRules = make(map[string]bool)
 
@@ -41,6 +42,11 @@ func ensureHookRuntime() error {
 func ensureRuleScript(ruleFileName, suffix string, loaded map[string]bool) error {
 	if loaded[ruleFileName] {
 		return nil
+	}
+	if suffix != ".runtime.js" {
+		if err := ensureRuleScript(ruleFileName, ".runtime.js", loadedRuntimeRules); err != nil {
+			return err
+		}
 	}
 	fileName := "rules/" + ruleFileName + suffix
 	source, err := assets.StaticFs.ReadFile(fileName)

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"text/template"
 )
 
 type DefaultRules struct {
@@ -92,7 +93,7 @@ func validateRuleData(rule RuleData) error {
 		componentKeys[component.Key] = true
 
 		switch component.Type {
-		case "text", "password", "textarea", "file", "select", "checkbox":
+		case "text", "password", "textarea", "file", "select", "checkbox", "sso-environments":
 		default:
 			return fmt.Errorf("组件 %s 的类型 %s 不受支持", component.Key, component.Type)
 		}
@@ -142,6 +143,29 @@ func validateRuleData(rule RuleData) error {
 			}
 		default:
 			return fmt.Errorf("不支持的变量类型 %s", variable.Type)
+		}
+	}
+
+	dynamicTemplates := make(map[string]bool, len(rule.DynamicFiles))
+	for _, dynamicFile := range rule.DynamicFiles {
+		if dynamicFile.Template == "" || dynamicFile.ItemsKey == "" || dynamicFile.PathTemplate == "" {
+			return fmt.Errorf("dynamicFiles 的 template、itemsKey 和 pathTemplate 不能为空")
+		}
+		if strings.ContainsAny(dynamicFile.Template, "*?[") {
+			return fmt.Errorf("dynamicFiles.template 必须是具体路径: %s", dynamicFile.Template)
+		}
+		if dynamicTemplates[dynamicFile.Template] {
+			return fmt.Errorf("dynamicFiles.template %s 重复", dynamicFile.Template)
+		}
+		dynamicTemplates[dynamicFile.Template] = true
+		if _, err := fs.Stat(
+			assets.StaticFs,
+			filepath.Join("template", rule.FileName, dynamicFile.Template),
+		); err != nil {
+			return fmt.Errorf("dynamicFiles.template %s 不存在: %w", dynamicFile.Template, err)
+		}
+		if _, err := template.New("path").Parse(dynamicFile.PathTemplate); err != nil {
+			return fmt.Errorf("dynamicFiles.pathTemplate %s 无效: %w", dynamicFile.PathTemplate, err)
 		}
 	}
 
