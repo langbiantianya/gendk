@@ -1,8 +1,12 @@
 <script>
 	/**
-	 * @type {{ data: any }}
+	 * @type {{
+	 *   data: any,
+	 *   value?: string,
+	 *   onchange?: (value: string) => void
+	 * }}
 	 */
-	let { data } = $props();
+	let { data, value = '', onchange = () => {} } = $props();
 
 	const providerOptions = [
 		{ label: 'Microsoft Entra ID', value: 'microsoft' },
@@ -34,9 +38,9 @@
 		return ['oauth2'];
 	}
 
-	function createEnvironment(index = 0) {
+	function createEnvironment(index = 0, name = index === 0 ? 'local' : `env${index + 1}`) {
 		return {
-			name: index === 0 ? 'local' : `env${index + 1}`,
+			name,
 			provider: 'microsoft',
 			protocol: 'oidc',
 			publicBaseURL: '',
@@ -75,7 +79,24 @@
 		};
 	}
 
-	let environments = $state([createEnvironment()]);
+	/**
+	 * @param {string} serialized
+	 */
+	function initialEnvironments(serialized) {
+		try {
+			const parsed = JSON.parse(serialized);
+			if (Array.isArray(parsed) && parsed.length > 0) {
+				return parsed;
+			}
+		} catch {
+			// 使用默认环境
+		}
+		return [createEnvironment()];
+	}
+
+	let environments = $state(initialEnvironments(value));
+	let serializedEnvironments = $derived(JSON.stringify(environments));
+	let lastSerializedEnvironments = '';
 	let duplicateNames = $derived(
 		environments.some((environment, index) => {
 			const name = environment.name.trim().toLowerCase();
@@ -86,6 +107,12 @@
 			);
 		})
 	);
+	$effect(() => {
+		if (serializedEnvironments !== lastSerializedEnvironments) {
+			lastSerializedEnvironments = serializedEnvironments;
+			onchange(serializedEnvironments);
+		}
+	});
 
 	/**
 	 * @param {ReturnType<typeof createEnvironment>} environment
@@ -97,7 +124,12 @@
 	}
 
 	function addEnvironment() {
-		environments.push(createEnvironment(environments.length));
+		const names = new Set(environments.map((environment) => environment.name.trim().toLowerCase()));
+		let suffix = environments.length + 1;
+		while (names.has(`env${suffix}`)) {
+			suffix++;
+		}
+		environments.push(createEnvironment(environments.length, `env${suffix}`));
 	}
 
 	/**
@@ -117,8 +149,6 @@
 			<span class="mt-1 block text-xs opacity-70">{data.tips}</span>
 		{/if}
 	</div>
-
-	<input type="hidden" name={data.key} value={JSON.stringify(environments)} />
 
 	{#if duplicateNames}
 		<div class="alert alert-error py-2 text-sm">环境名称不能重复</div>

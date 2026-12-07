@@ -141,6 +141,19 @@
 				values[key] = { type: 'text', value: String(value) };
 			}
 		}
+		for (const component of components) {
+			if (component.type !== 'sso-environments') {
+				continue;
+			}
+			const environmentValue = formValues[component.key];
+			if (component.validate?.required && !environmentValue) {
+				throw new Error(`请配置 ${component.label}`);
+			}
+			values[component.key] = {
+				type: 'text',
+				value: String(environmentValue ?? '')
+			};
+		}
 		return values;
 	}
 
@@ -281,7 +294,11 @@
 										onchange={(values) => updateFormValue(component.key, values)}
 									/>
 								{:else if component.type === 'sso-environments'}
-									<SsoEnvironmentsField data={component} />
+									<SsoEnvironmentsField
+										data={component}
+										value={formValues[component.key] ?? ''}
+										onchange={(value) => updateFormValue(component.key, value)}
+									/>
 								{/if}
 							</div>
 						{/each}
