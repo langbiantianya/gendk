@@ -63,13 +63,13 @@ fi
 # 比较版本号
 if [[ $major_version -ge 17 ]]; then
     echo "当前Java版本为 $java_version，满足大于等于JDK 17的要求"
-    JAVA="java"
+    export JAVA="java"
 else
     echo "当前Java版本为 $java_version，不满足大于等于JDK 17的要求"
     # 设置jdk17环境变量如果报错请手动修改
     export JAVA_HOME=${DINGKAI_BASE}/program/${PRODUCT_NAME}/azul17
     chmod +x -R $JAVA_HOME
-    JAVA="${JAVA_HOME}/bin/java"
+    export JAVA="${JAVA_HOME}/bin/java"
 fi
 
 

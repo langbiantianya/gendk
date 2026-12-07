@@ -6,6 +6,12 @@ server:
 management:
   endpoints:
     enabled-by-default: false # Pushgateway 推送模式不依赖入站 actuator 端点
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      enabled: true
   metrics:
     enable:
       all: false
