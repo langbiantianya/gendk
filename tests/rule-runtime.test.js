@@ -2,6 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 await import('../mao/assets/rules/runtime.js');
+await import('../mao/assets/rules/dk_data_report_spring_boot_2.runtime.js');
+await import('../mao/assets/rules/dk_java_web_spring_boot_2.runtime.js');
+await import('../mao/assets/rules/dk_java_web_spring_boot_3.runtime.js');
+await import('../mao/assets/rules/dk_java_web_spring_boot_4.runtime.js');
+await import('../mao/assets/rules/dk_segment_manager_spring_boot_2.runtime.js');
+await import('../mao/assets/rules/dk_segment_manager_spring_boot_3.runtime.js');
+await import('../mao/assets/rules/dk_sso.runtime.js');
 await import('../mao/assets/rules/dk_data_report_spring_boot_2.process.js');
 await import('../mao/assets/rules/dk_java_web_spring_boot_2.process.js');
 await import('../mao/assets/rules/dk_java_web_spring_boot_3.process.js');
@@ -52,18 +59,86 @@ test('Java 规则由 Go 在渲染前生成最终 JDK 字段', () => {
 	}
 });
 
-test('SSO 规则由 Go 在渲染前生成共用地址字段', () => {
+test('SSO 规则根据用户输入动态生成任意环境地址字段', () => {
 	const values = runProcess('dk_sso', {
-		SSOPublicBaseURL: 'https://sso.example.com/',
-		SSOEntityID: '',
-		SSOAudience: '',
-		OktaOrgURL: 'https://example.okta.com/',
-		OktaOIDCBaseURL: ''
+		SSOEnvironments: JSON.stringify([
+			{
+				name: 'local',
+				provider: 'okta',
+				protocol: 'oidc',
+				publicBaseURL: 'http://localhost:8112/',
+				sendMetrics: 'false',
+				oktaOrgURL: 'https://local.example.okta.com/',
+				oktaOIDCBaseURL: '',
+				oktaClientID: 'local-client-id',
+				oktaClientSecret: 'local-client-secret'
+			},
+			{
+				name: 'poc',
+				provider: 'okta',
+				protocol: 'oidc',
+				publicBaseURL: 'https://poc-sso.example.com/',
+				sendMetrics: 'true',
+				oktaOrgURL: 'https://poc.example.okta.com/',
+				oktaOIDCBaseURL: '',
+				oktaClientID: 'poc-client-id',
+				oktaClientSecret: 'poc-client-secret'
+			}
+		])
 	});
-	assert.equal(values.SSOCallbackURL, 'https://sso.example.com/api/sso/login');
-	assert.equal(values.SSOEntityID, 'https://sso.example.com/api/sso/login');
-	assert.equal(values.SSOAudience, 'https://sso.example.com/api/sso/login');
-	assert.equal(values.OktaOIDCBaseURL, 'https://example.okta.com/oauth2/default/v1');
+	assert.equal(values.SSOEnvironments.length, 2);
+	assert.equal(values.SSOEnvironments[0].Name, 'local');
+	assert.equal(values.SSOEnvironments[0].SSOCallbackURL, 'http://localhost:8112/api/sso/login');
+	assert.equal(
+		values.SSOEnvironments[0].OktaOIDCBaseURL,
+		'https://local.example.okta.com/oauth2/default/v1'
+	);
+	assert.equal(values.SSOEnvironments[0].SendMetrics, false);
+	assert.equal(values.SSOEnvironments[1].Name, 'poc');
+	assert.equal(
+		values.SSOEnvironments[1].SSOCallbackURL,
+		'https://poc-sso.example.com/api/sso/login'
+	);
+	assert.equal(
+		values.SSOEnvironments[1].OktaOIDCBaseURL,
+		'https://poc.example.okta.com/oauth2/default/v1'
+	);
+	assert.equal(values.SSOEnvironments[1].SendMetrics, true);
+});
+
+test('SSO 规则拒绝重复的任意环境名称', () => {
+	const result = JSON.parse(
+		ruleRuntime.runProcess(
+			'dk_sso',
+			JSON.stringify({
+				ruleFileName: 'dk_sso',
+				rule: {},
+				values: {
+					SSOEnvironments: JSON.stringify([
+						{
+							name: 'local',
+							provider: 'google',
+							protocol: 'oidc',
+							publicBaseURL: 'https://local.example.com',
+							sendMetrics: 'false',
+							googleClientID: 'client-id',
+							googleClientSecret: 'client-secret'
+						},
+						{
+							name: 'LOCAL',
+							provider: 'google',
+							protocol: 'oidc',
+							publicBaseURL: 'https://local-2.example.com',
+							sendMetrics: 'true',
+							googleClientID: 'client-id',
+							googleClientSecret: 'client-secret'
+						}
+					])
+				}
+			})
+		)
+	);
+	assert.match(result.error, /SSO 环境名称 LOCAL 重复/);
 });
 
 test('Gradle 依赖由 Go 渲染 Hook 在 build.gradle.kts 原位置生成', () => {

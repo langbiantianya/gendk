@@ -2,11 +2,13 @@
 
 可选文件 `mao/assets/rules/<规则文件名>.process.js` 由 Go 在开始渲染前调用，用于生成
 多个文件共用的最终字段。Svelte 只负责表单交互和原始值收集，不执行这些逻辑。
+规则业务逻辑放在同名的 `mao/assets/rules/<规则文件名>.runtime.js`，Go 会先加载该文件。
 
 ```js
 (() => {
 	const runtime = globalThis.__gendk_rule_runtime;
-	runtime.registerProcess('example', ({ values }) => runtime.helpers.processJavaValues(values));
+	const ruleRuntime = runtime.getRuntime('example');
+	runtime.registerProcess('example', ({ values }) => ruleRuntime.processValues(values));
 })();
 ```
 

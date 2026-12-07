@@ -57,12 +57,41 @@ function segmentValues(caseName, jdkVersion) {
 }
 
 function ssoValues(caseName, provider, protocol, extra = {}) {
+	const environmentField = (/** @type {string} */ key) => {
+		for (const [prefix, replacement] of [
+			['WeCom', 'wecom'],
+			['WeChat', 'wechat'],
+			['Microsoft', 'microsoft'],
+			['Google', 'google'],
+			['Feishu', 'feishu'],
+			['SAML', 'saml'],
+			['SSO', 'sso'],
+			['QQ', 'qq']
+		]) {
+			if (key.startsWith(prefix)) {
+				return replacement + key.slice(prefix.length);
+			}
+		}
+		return key[0].toLowerCase() + key.slice(1);
+	};
+	const providerFields = Object.fromEntries(
+		Object.entries(extra).map(([key, value]) => [environmentField(key), value])
+	);
+	const environment = (/** @type {string} */ name, /** @type {string} */ host) => ({
+		name,
+		provider,
+		protocol,
+		publicBaseURL: `https://${host}.sso.example.com/`,
+		sendMetrics: name === 'local' ? 'false' : 'true',
+		...providerFields
+	});
 	return {
 		ProjectName: `dk_validation_${caseName.replaceAll('-', '_')}`,
-		SSOProvider: provider,
-		SSOProtocol: protocol,
-		SSOPublicBaseURL: 'https://sso.example.com/',
-		...extra
+		SSOEnvironments: JSON.stringify([
+			environment('local', 'local'),
+			environment('poc', 'poc'),
+			environment('staging', 'staging')
+		])
 	};
 }
 
@@ -306,6 +335,9 @@ function wrapValues(values) {
 function validateSsoProject(caseName, projectDirectory, files) {
 	const requiredFiles = [
 		'.gitignore',
+		'app/src/main/resources/application-local.yml',
+		'app/src/main/resources/application-poc.yml',
+		'app/src/main/resources/application-staging.yml',
 		'ssocommon/src/main/java/com/sensorsdata/analytics/sso/metrics/SsoBizMetrics.java',
 		'ssocommon/src/main/java/com/sensorsdata/analytics/sso/metrics/HostsFileResolver.java',
 		'ssocommon/src/main/java/com/sensorsdata/analytics/sso/metrics/MultiNodePushgatewayExporter.java',
@@ -319,6 +351,42 @@ function validateSsoProject(caseName, projectDirectory, files) {
 		if (!files.includes(fileName)) {
 			throw new Error(`${caseName}: SSO 监控文件缺失: ${fileName}`);
 		}
+	}
+	if (
+		files.includes('app/src/main/resources/application-environment.yml.tpl') ||
+		files.includes('app/src/main/resources/application-dev.yml') ||
+		files.includes('app/src/main/resources/application-prod.yml')
+	) {
+		throw new Error(`${caseName}: SSO 模板生成了固定或不完整的配置文件`);
+	}
+
+	const localConfig = readFileSync(
+		join(projectDirectory, 'app/src/main/resources/application-local.yml'),
+		'utf8'
+	);
+	const pocConfig = readFileSync(
+		join(projectDirectory, 'app/src/main/resources/application-poc.yml'),
+		'utf8'
+	);
+	const stagingConfig = readFileSync(
+		join(projectDirectory, 'app/src/main/resources/application-staging.yml'),
+		'utf8'
+	);
+	if (!localConfig.includes('callback: "https://local.sso.example.com/api/sso/login"')) {
+		throw new Error(`${caseName}: application-local.yml 没有使用 local 环境回调地址`);
+	}
+	if (!pocConfig.includes('callback: "https://poc.sso.example.com/api/sso/login"')) {
+		throw new Error(`${caseName}: application-poc.yml 没有使用 poc 环境回调地址`);
+	}
+	if (!stagingConfig.includes('callback: "https://staging.sso.example.com/api/sso/login"')) {
+		throw new Error(`${caseName}: application-staging.yml 没有使用 staging 环境回调地址`);
+	}
+	if (
+		!pocConfig.includes('send_metrics: "${SEND_METRICS:true}"') ||
+		!stagingConfig.includes('send_metrics: "${SEND_METRICS:true}"') ||
+		localConfig.includes('send_metrics:')
+	) {
+		throw new Error(`${caseName}: SSO 环境监控开关没有按环境生成`);
 	}
 
 	const gitignore = readFileSync(join(projectDirectory, '.gitignore'), 'utf8');
@@ -373,8 +441,7 @@ function validateJdkModule(caseName, projectDirectory, jdkVersion) {
 	const componentPath =
 		'dingkai/construction_blueprint/blueprint_2_1/declarative_desc/dk_product_component.yaml.j2';
 	const component = readFileSync(join(projectDirectory, componentPath), 'utf8');
-	const moduleName =
-		jdkVersion === '17' || jdkVersion === '21' ? `azul${jdkVersion}` : undefined;
+	const moduleName = jdkVersion === '17' || jdkVersion === '21' ? `azul${jdkVersion}` : undefined;
 
 	if (!moduleName) {
 		if (/^\s+azul\d+:/m.test(component)) {
@@ -383,10 +450,7 @@ function validateJdkModule(caseName, projectDirectory, jdkVersion) {
 		return;
 	}
 
-	const modulePattern = new RegExp(
-		`^    ${moduleName}:\\n      simple_module: True$`,
-		'm'
-	);
+	const modulePattern = new RegExp(`^    ${moduleName}:\\n      simple_module: True$`, 'm');
 	if (!modulePattern.test(component)) {
 		throw new Error(`${caseName}: 蓝图缺少 JRE 模块 ${moduleName}`);
 	}

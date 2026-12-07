@@ -194,6 +194,25 @@ func generatedFileMode(fileName string) fs.FileMode {
 	return 0o644
 }
 
+func dynamicItems(value any) ([]map[string]any, error) {
+	switch items := value.(type) {
+	case []map[string]any:
+		return items, nil
+	case []any:
+		result := make([]map[string]any, 0, len(items))
+		for index, item := range items {
+			typed, ok := item.(map[string]any)
+			if !ok {
+				return nil, fmt.Errorf("动态文件第 %d 项不是对象", index+1)
+			}
+			result = append(result, typed)
+		}
+		return result, nil
+	default:
+		return nil, fmt.Errorf("动态文件数据不是数组")
+	}
+}
+
 func (t DefaultTemplate) GenZip() ([]byte, error) {
 	data, err := t.processedData()
 	if err != nil {
@@ -203,6 +222,10 @@ func (t DefaultTemplate) GenZip() ([]byte, error) {
 	zw := zip.NewWriter(&buffer)
 	templateRoot := fmt.Sprintf("template/%s", t.rule.FileName)
 	writtenInputFiles := make(map[string]bool)
+	dynamicTemplates := make(map[string]bool, len(t.rule.DynamicFiles))
+	for _, dynamicFile := range t.rule.DynamicFiles {
+		dynamicTemplates[dynamicFile.Template] = true
+	}
 	generatedAt := time.Now()
 
 	err = fs.WalkDir(assets.StaticFs, templateRoot, func(filePath string, entry fs.DirEntry, walkErr error) error {
@@ -213,6 +236,9 @@ func (t DefaultTemplate) GenZip() ([]byte, error) {
 		sourceRelPath := strings.TrimPrefix(filePath, templateRoot+"/")
 		if sourceRelPath == filePath {
 			sourceRelPath = ""
+		}
+		if dynamicTemplates[sourceRelPath] {
+			return nil
 		}
 		relPath, include, err := t.applyPathRule(sourceRelPath, data)
 		if err != nil {
@@ -302,6 +328,64 @@ func (t DefaultTemplate) GenZip() ([]byte, error) {
 	if err != nil {
 		_ = zw.Close()
 		return nil, err
+	}
+
+	for _, dynamicFile := range t.rule.DynamicFiles {
+		items, err := dynamicItems(data[dynamicFile.ItemsKey])
+		if err != nil {
+			_ = zw.Close()
+			return nil, fmt.Errorf("读取动态文件列表 %s 失败: %w", dynamicFile.ItemsKey, err)
+		}
+		templatePath := filepath.Join(templateRoot, filepath.FromSlash(dynamicFile.Template))
+		source, err := assets.StaticFs.ReadFile(templatePath)
+		if err != nil {
+			_ = zw.Close()
+			return nil, fmt.Errorf("读取动态文件模板 %s 失败: %w", dynamicFile.Template, err)
+		}
+		for index, item := range items {
+			renderData := make(map[string]any, len(data)+1)
+			for key, value := range data {
+				renderData[key] = value
+			}
+			renderData["Env"] = item
+			fileData, err := renderTemplateString(dynamicFile.Template, string(source), renderData)
+			if err != nil {
+				_ = zw.Close()
+				return nil, fmt.Errorf("渲染动态文件 %s 第 %d 项失败: %w", dynamicFile.Template, index+1, err)
+			}
+			relPath, err := renderTemplateString(
+				dynamicFile.PathTemplate,
+				dynamicFile.PathTemplate,
+				renderData,
+			)
+			if err != nil {
+				_ = zw.Close()
+				return nil, fmt.Errorf("渲染动态文件路径第 %d 项失败: %w", index+1, err)
+			}
+			relPath, include, err := t.applyPathRule(relPath, data)
+			if err != nil {
+				_ = zw.Close()
+				return nil, err
+			}
+			if !include {
+				continue
+			}
+			relPath, err = cleanZipPath(relPath)
+			if err != nil {
+				_ = zw.Close()
+				return nil, err
+			}
+			header := &zip.FileHeader{
+				Name:     relPath,
+				Method:   zip.Deflate,
+				Modified: generatedAt,
+			}
+			header.SetMode(generatedFileMode(relPath))
+			if err := writeZipBytes(zw, header, []byte(fileData)); err != nil {
+				_ = zw.Close()
+				return nil, err
+			}
+		}
 	}
 
 	for _, variable := range t.rule.Variable {

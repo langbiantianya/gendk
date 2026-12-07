@@ -6,29 +6,7 @@
 
 	const processModules = Object.create(null);
 	const renderModules = Object.create(null);
-	const JDK8_DEPENDENCIES = {
-		'Hutool All': 'cn.hutool:hutool-all:5.8.40',
-		'Apache Commons IO': 'commons-io:commons-io:2.20.0',
-		'Apache Commons Lang': 'org.apache.commons:commons-lang3:3.19.0',
-		'Apache Commons Codec': 'commons-codec:commons-codec:1.19.0',
-		OkHttp: 'com.squareup.okhttp3:okhttp:4.12.0',
-		'Spring Boot Starter JDBC': 'org.springframework.boot:spring-boot-starter-jdbc',
-		'Spring Boot Starter Data JPA': 'org.springframework.boot:spring-boot-starter-data-jpa',
-		MyBatis: 'org.mybatis.spring.boot:mybatis-spring-boot-starter:3.0.5',
-		'MyBatis Plus': 'com.baomidou:mybatis-plus-boot-starter:3.5.14',
-		'Java ORM Bee': 'org.teasoft:bee-all:2.5.2',
-		'Hive JDBC': 'org.apache.hive:hive-jdbc:4.1.0',
-		'MySQL Connector/J': 'com.mysql:mysql-connector-j:8.4.0',
-		'Microsoft JDBC Driver For SQL Server': 'com.microsoft.sqlserver:mssql-jdbc:12.10.0.jre8',
-		'PostgreSQL JDBC Driver': 'org.postgresql:postgresql:42.7.6',
-		'Oracle JDBC Driver': 'com.oracle.database.jdbc:ojdbc8:23.9.0.25.07'
-	};
-	const MODERN_DEPENDENCIES = {
-		...JDK8_DEPENDENCIES,
-		'Microsoft JDBC Driver For SQL Server': 'com.microsoft.sqlserver:mssql-jdbc:12.10.0.jre11',
-		'Oracle JDBC Driver': 'com.oracle.database.jdbc:ojdbc11:23.9.0.25.07'
-	};
-	const GRADLE_DEPENDENCIES_MARKER = '// __GENDK_GRADLE_DEPENDENCIES__';
+	const ruleRuntimes = Object.create(null);
 
 	function isFormValue(value) {
 		return (
@@ -47,36 +25,6 @@
 	function fieldText(value) {
 		const unwrapped = unwrapValue(value);
 		return unwrapped === null || unwrapped === undefined ? '' : String(unwrapped);
-	}
-
-	function normalizeJavaVersion(jdkVersion) {
-		const normalized = fieldText(jdkVersion).trim().toUpperCase();
-		if (['21', 'JDK 21', 'VERSION_21'].includes(normalized)) {
-			return 'VERSION_21';
-		}
-		if (['17', 'JDK 17', 'VERSION_17'].includes(normalized)) {
-			return 'VERSION_17';
-		}
-		return 'VERSION_1_8';
-	}
-
-	function javaVersionNumber(jdkVersion) {
-		switch (normalizeJavaVersion(jdkVersion)) {
-			case 'VERSION_21':
-				return '21';
-			case 'VERSION_17':
-				return '17';
-			default:
-				return '8';
-		}
-	}
-
-	function processJavaValues(values) {
-		return {
-			...values,
-			JdkVersion: normalizeJavaVersion(values.JdkVersion),
-			JdkVersionNumber: javaVersionNumber(values.JdkVersion)
-		};
 	}
 
 	function decodeBase64Text(content) {
@@ -99,72 +47,8 @@
 		return fieldText(value);
 	}
 
-	function useModernJdbcDrivers(jdkVersion) {
-		const normalized = fieldText(jdkVersion).trim().replace(/\s+/g, ' ').toUpperCase();
-		return ['17', '21', 'VERSION_17', 'VERSION_21', 'JDK 17', 'JDK 21'].includes(normalized);
-	}
-
-	function gradleDependencies(jdkVersion, selected) {
-		const dependencies = useModernJdbcDrivers(jdkVersion) ? MODERN_DEPENDENCIES : JDK8_DEPENDENCIES;
-		const values = unwrapValue(selected);
-		const names = Array.isArray(values)
-			? values.map((value) => fieldText(value))
-			: values === null || values === undefined || values === ''
-				? []
-				: [fieldText(values)];
-
-		return names
-			.flatMap((name) => {
-				const dependency = dependencies[name];
-				return dependency ? [`    implementation("${dependency}")`, ''] : [];
-			})
-			.join('\n');
-	}
-
 	function escapeRegularExpression(value) {
 		return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-	}
-
-	function renderGradleDependencies(content, values, marker = GRADLE_DEPENDENCIES_MARKER) {
-		const markerPattern = new RegExp(`^[\\t ]*${escapeRegularExpression(marker)}[\\t ]*$`, 'm');
-		if (!markerPattern.test(content)) {
-			throw new Error(`build.gradle.kts 缺少依赖锚点 ${marker}`);
-		}
-		const jdkVersion = values.JdkVersionNumber ?? values.JdkVersion;
-		const dependencyBlock = gradleDependencies(jdkVersion, values.Libs).trimEnd();
-		return content.replace(markerPattern, dependencyBlock);
-	}
-
-	function trimTrailingSlash(value) {
-		return fieldText(value).replace(/\/+$/, '');
-	}
-
-	function coalesce(...values) {
-		for (const value of values) {
-			const text = fieldText(value);
-			if (text.trim() !== '') {
-				return text;
-			}
-		}
-		return '';
-	}
-
-	function processSsoValues(values) {
-		const callbackURL = `${trimTrailingSlash(values.SSOPublicBaseURL)}/api/sso/login`;
-		const entityID = coalesce(values.SSOEntityID, callbackURL);
-		const audience = coalesce(values.SSOAudience, entityID);
-		const oktaOrgURL = trimTrailingSlash(values.OktaOrgURL);
-		const oktaOIDCBaseURL = coalesce(
-			values.OktaOIDCBaseURL,
-			oktaOrgURL ? `${oktaOrgURL}/oauth2/default/v1` : ''
-		);
-		return {
-			...values,
-			SSOCallbackURL: callbackURL,
-			SSOEntityID: entityID,
-			SSOAudience: audience,
-			OktaOIDCBaseURL: oktaOIDCBaseURL
-		};
 	}
 
 	function globMatches(filePath, pattern) {
@@ -235,6 +119,21 @@
 		};
 	}
 
+	function registerRuntime(ruleFileName, module) {
+		if (!module || typeof module !== 'object' || Array.isArray(module)) {
+			throw new Error(`规则 ${ruleFileName} 的 runtime 必须是对象`);
+		}
+		ruleRuntimes[ruleFileName] = module;
+	}
+
+	function getRuntime(ruleFileName) {
+		const module = ruleRuntimes[ruleFileName];
+		if (!module) {
+			throw new Error(`规则 ${ruleFileName} 的 runtime.js 未加载`);
+		}
+		return module;
+	}
+
 	function registerProcess(ruleFileName, hook) {
 		processModules[ruleFileName] = hook;
 	}
@@ -279,16 +178,15 @@
 	}
 
 	globalScope.__gendk_rule_runtime = {
+		registerRuntime,
+		getRuntime,
 		registerProcess,
 		registerRender,
 		runProcess,
 		runRender,
 		helpers: {
 			fieldContent,
-			fieldText,
-			processJavaValues,
-			processSsoValues,
-			renderGradleDependencies
+			fieldText
 		}
 	};
 })();
