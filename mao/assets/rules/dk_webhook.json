@@ -1,7 +1,7 @@
 {
 	"version": 1,
 	"name": "Webhook",
-	"group": "定开web",
+	"group": "定开webhook",
 	"outputName": "{{.ProjectName}}.zip",
 	"components": [
 		{
