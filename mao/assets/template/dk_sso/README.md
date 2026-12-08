@@ -173,30 +173,36 @@ dingkai install -p {{.ProjectName}} -m sso -f {{.ProjectName}}.tar --default --d
 export SSO_PUBLIC_BASE_URL="https://sso.example.com"
 export SSO_INTERNAL_BASE_URL="http://127.0.0.1:8107"
 export SENSORS_PUBLIC_BASE_URL="https://sensors.example.com"
-export SENSORS_OAUTH_CLIENT_ID="sensorsdata-sso"
-export SENSORS_OAUTH_CLIENT_SECRET="<随机字符串>"
+
+# export SENSORS_OAUTH_CLIENT_ID="sensorsdata-sso"
+# export SENSORS_OAUTH_CLIENT_SECRET="<随机字符串>"
+# sbpadmin business_config set -p sbp -k oauth_client_id -v "${SENSORS_OAUTH_CLIENT_ID}"
+# sbpadmin business_config set -p sbp -k oauth_client_secret -v "${SENSORS_OAUTH_CLIENT_SECRET}"
+
 
 sbpadmin business_config set -p sbp -k oauth_authorize_url -v "${SSO_PUBLIC_BASE_URL}/api/sso/authorize"
-sbpadmin business_config set -p sbp -k oauth_client_id -v "${SENSORS_OAUTH_CLIENT_ID}"
-sbpadmin business_config set -p sbp -k oauth_client_secret -v "${SENSORS_OAUTH_CLIENT_SECRET}"
+
 sbpadmin business_config set -p sbp -k oauth_redirect_uri -v "${SENSORS_PUBLIC_BASE_URL}/"
 sbpadmin business_config set -p sbp -k oauth_access_token_request_uri -v "${SSO_INTERNAL_BASE_URL}/api/sso/token"
 sbpadmin business_config set -p sbp -k default_fetcher_request_uri -v "${SSO_INTERNAL_BASE_URL}/api/sso/userinfo"
 sbpadmin business_config -a set -p sbp -k login_user_info_api -v "${SSO_INTERNAL_BASE_URL}/userinfo"
 # 不使用标准的oauth https://manual.sensorsdata.cn/sa/docs/tech_super_three_oauth/v0300#%E4%BD%BF%E7%94%A8_OpenID_%E6%A0%87%E5%87%86_UserInfo_%E6%8E%A5%E5%8F%A3%E6%A0%BC%E5%BC%8F
 sbpadmin business_config set -p sbp -k use_open_id_user_info_fetcher -v false
-sbpadmin business_config set -p sbp -k front_auto_logout_config -v "{\"redirect_type\":\"URL\",\"redirect_value\":\"${SSO_PUBLIC_BASE_URL}/api/sso/authorize?redirect_uri=${SSO_PUBLIC_BASE_URL}/api/oauth/auth?project=default&oauth_type=oauth\"}"
 
 # 可选：自动创建账号
 sbpadmin business_config set -p sbp -k enable_oauth_auto_create_user -v true
-# 可选：关联全部项目、登录后选择项目
+# 可选：关联全部项目、
 sbpadmin business_config set -p sbp -k enable_oauth_auto_login_all_projects -v true
-# 可选：关联全部项目、登录后选择项目
+# 可选：登录后选择项目
 sbpadmin business_config set -p sbp -k enable_oauth_login_choose_project -v true
 sbpadmin business_config -a set -p sbp -k oauth_custom_redirect_uri -v "${SENSORS_PUBLIC_BASE_URL}/login/index.html?identity=sensors"
 
+# 自动跳转sso登入
+sbpadmin business_config set -p sbp -k front_auto_logout_config -v "{\"redirect_type\":\"URL\",\"redirect_value\":\"${SSO_PUBLIC_BASE_URL}/api/sso/authorize?redirect_uri=${SSO_PUBLIC_BASE_URL}/api/oauth/auth?project=default&oauth_type=oauth\"}"
+
+
 # 重启sbp生效配置
-spadmin restart -m web -p sbp
+aradmin restart -m web -p sbp
 ```
 
 `SENSORS_OAUTH_CLIENT_ID` 和 `SENSORS_OAUTH_CLIENT_SECRET` 是平台访问当前 SSO 服务的兼容凭据，
@@ -218,7 +224,7 @@ sbpadmin business_config set -p sbp -k oauth_authorize_url -v ''
 sbpadmin business_config -a set -p sbp -k oauth_custom_redirect_uri -v ''
 sbpadmin business_config set -p sbp -k front_auto_logout_config -v ''
 sbpadmin business_config -a set -p sbp -k login_user_info_api -v ''
-spadmin restart -m web -p sbp
+aradmin restart -m web -p sbp
 ```
 
 <a id="troubleshooting"></a>

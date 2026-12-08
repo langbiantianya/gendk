@@ -125,7 +125,7 @@ func TestDingkaiWebServerPortValidationRange(t *testing.T) {
 			t.Errorf("%s 缺少 ServerPort 组件", rule.Name)
 		}
 	}
-	if ruleCount != 4 || portCount != 4 {
-		t.Fatalf("定开web 规则数量为 %d、端口组件数量为 %d，均期望 4", ruleCount, portCount)
+	if ruleCount != 5 || portCount != 5 {
+		t.Fatalf("定开web 规则数量为 %d、端口组件数量为 %d，均期望 5", ruleCount, portCount)
 	}
 }

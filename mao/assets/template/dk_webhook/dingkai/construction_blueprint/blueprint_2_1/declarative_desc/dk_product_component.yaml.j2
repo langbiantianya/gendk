@@ -1,0 +1,41 @@
+api_version: v1
+kind: dk_product_component
+metadata:
+  name: {{.ProjectName}}
+spec:
+  version: 1.0
+  dk_modules:
+    azul{{.JdkVersionNumber}}:
+      simple_module: True
+    {{.ModuleName}}:
+      simple_module: False
+      dk_roles:
+        {{.ModuleName}}:
+          strategy:
+            resources:
+              platform_resources:
+            service:
+              sys_resources:
+                mem:
+                  limit: "1024Mi"
+                  request: "256Mi"
+              assign_to: {{"{{hosts}}"}}
+              repairable: true
+              liveness_probe:
+                method:
+                  http_get:
+                    path: '/actuator/health'
+                    port: {{.ServerPort}}
+                period: 60
+                retry_interval: 0
+                timeout: 10
+                retry_times: 3
+              start:
+                cmd: 'sh ${DINGKAI_BASE}/program/{{.ProjectName}}/{{.ModuleName}}/bin/run.sh'
+                retry_interval: 0
+                retry_times: 3
+                timeout: 60
+              stop:
+                retry_interval: 0
+                retry_times: 3
+                timeout: 60
