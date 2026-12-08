@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"io"
+	"mao/assets"
 	"mao/cmd/rules"
 	"os"
 	"os/exec"
@@ -581,6 +582,44 @@ func TestGenericWebhookSpringBoot4AndJdk21(t *testing.T) {
 		}
 	}
 	assertJreModule(t, files, "azul21")
+}
+
+func TestSpringTemplatesShareBanner(t *testing.T) {
+	expected, err := assets.StaticFs.ReadFile("template/dk_webhook/app/src/main/resources/banner.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	springTemplates := map[string]string{
+		"spring boot 2 数据上报":   "app/src/main/resources/banner.txt",
+		"java spring boot 2":   "src/main/resources/banner.txt",
+		"java spring boot 3":   "src/main/resources/banner.txt",
+		"java spring boot 4":   "src/main/resources/banner.txt",
+		"spring boot 2 分群推送服务": "src/main/resources/banner.txt",
+		"spring boot 3 分群推送服务": "src/main/resources/banner.txt",
+		"SSO 接入服务":             "app/src/main/resources/banner.txt",
+		"Webhook":              "app/src/main/resources/banner.txt",
+	}
+	for ruleName, bannerPath := range springTemplates {
+		t.Run(ruleName, func(t *testing.T) {
+			rule, err := rules.MaoRules.GetRules(ruleName)
+			if err != nil {
+				t.Fatal(err)
+			}
+			data := sampleData(rule)
+			if rule.FileName == "dk_sso" {
+				data = ssoSampleData("microsoft", "oidc")
+			}
+			files := zipFiles(t, mustGenerate(t, NewTemplate(data, rule)))
+			actual, ok := files[bannerPath]
+			if !ok {
+				t.Fatalf("Spring 模板缺少 banner: %s", bannerPath)
+			}
+			if !bytes.Equal(actual, expected) {
+				t.Errorf("Spring 模板 banner 与 Webhook banner 不一致: %s", bannerPath)
+			}
+		})
+	}
 }
 
 func TestSpringBootJdk17ConditionalPackaging(t *testing.T) {
