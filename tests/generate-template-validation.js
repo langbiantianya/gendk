@@ -25,6 +25,19 @@ const rules = new Map(
 		JSON.parse(readFileSync(new URL(fileName, rulesDirectory), 'utf8'))
 	])
 );
+const springBanner = readFileSync(
+	new URL('../mao/assets/template/dk_webhook/app/src/main/resources/banner.txt', import.meta.url)
+);
+const springBannerPaths = new Map([
+	['dk_data_report_spring_boot_2', 'app/src/main/resources/banner.txt'],
+	['dk_java_web_spring_boot_2', 'src/main/resources/banner.txt'],
+	['dk_java_web_spring_boot_3', 'src/main/resources/banner.txt'],
+	['dk_java_web_spring_boot_4', 'src/main/resources/banner.txt'],
+	['dk_segment_manager_spring_boot_2', 'src/main/resources/banner.txt'],
+	['dk_segment_manager_spring_boot_3', 'src/main/resources/banner.txt'],
+	['dk_sso', 'app/src/main/resources/banner.txt'],
+	['dk_webhook', 'app/src/main/resources/banner.txt']
+]);
 
 function text(value) {
 	return { type: 'text', value };
@@ -674,6 +687,13 @@ try {
 			const baseName = fileName.split('/').at(-1);
 			if ((baseName === 'gradlew' || /\.(sh|py)$/.test(baseName)) && (mode & 0o100) === 0) {
 				throw new Error(`${testCase.name}: 可执行脚本缺少执行权限: ${fileName}`);
+			}
+		}
+		const springBannerPath = springBannerPaths.get(testCase.ruleFileName);
+		if (springBannerPath) {
+			const actualBanner = readFileSync(join(projectDirectory, springBannerPath));
+			if (!actualBanner.equals(springBanner)) {
+				throw new Error(`${testCase.name}: banner.txt 与其他 Spring 模板不一致`);
 			}
 		}
 		if (testCase.ruleFileName === 'dk_sso') {
