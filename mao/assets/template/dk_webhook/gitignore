@@ -1,0 +1,32 @@
+HELP.md
+.gradle
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+target/
+!**/src/main/**/target/
+!**/src/test/**/target/
+appserver/
+output/
+logs/
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+out/
+### VS Code ###
+.vscode/
+### Mac OS ###
+.DS_Store
+**/*.log
+__pycache__/
+*.py[cod]
+dingkai/*/conf
+dingkai/*/lib
+dingkai/*/resources
+dingkai/*.tar
+dingkai/*/*.jar
+dingkai/azul17
+dingkai/azul21

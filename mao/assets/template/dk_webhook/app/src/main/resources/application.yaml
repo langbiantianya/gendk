@@ -1,0 +1,29 @@
+server:
+  port: {{.ServerPort}}
+  shutdown: graceful
+
+spring:
+  application:
+    name: {{.ModuleName}}
+    version: 1.0
+    description: 定开 Webhook 服务
+  devtools:
+    add-properties: false
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
+webhook:
+  # 建议通过 WEBHOOK_SECRET_TOKEN 环境变量注入；为空时不校验签名。
+  secret-token: ${WEBHOOK_SECRET_TOKEN:}
+  server:
+    url-mappings: /{{.ModuleName}}/*
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true

@@ -9,6 +9,7 @@ await import('../mao/assets/rules/dk_java_web_spring_boot_4.runtime.js');
 await import('../mao/assets/rules/dk_segment_manager_spring_boot_2.runtime.js');
 await import('../mao/assets/rules/dk_segment_manager_spring_boot_3.runtime.js');
 await import('../mao/assets/rules/dk_sso.runtime.js');
+await import('../mao/assets/rules/dk_webhook.runtime.js');
 await import('../mao/assets/rules/dk_data_report_spring_boot_2.process.js');
 await import('../mao/assets/rules/dk_java_web_spring_boot_2.process.js');
 await import('../mao/assets/rules/dk_java_web_spring_boot_3.process.js');
@@ -16,6 +17,7 @@ await import('../mao/assets/rules/dk_java_web_spring_boot_4.process.js');
 await import('../mao/assets/rules/dk_segment_manager_spring_boot_2.process.js');
 await import('../mao/assets/rules/dk_segment_manager_spring_boot_3.process.js');
 await import('../mao/assets/rules/dk_sso.process.js');
+await import('../mao/assets/rules/dk_webhook.process.js');
 await import('../mao/assets/rules/dk_java_web_spring_boot_2.render.js');
 await import('../mao/assets/rules/dk_java_web_spring_boot_3.render.js');
 await import('../mao/assets/rules/dk_java_web_spring_boot_4.render.js');
@@ -57,6 +59,32 @@ test('Java 规则由 Go 在渲染前生成最终 JDK 字段', () => {
 		assert.equal(values.JdkVersion, 'VERSION_21');
 		assert.equal(values.JdkVersionNumber, '21');
 	}
+});
+
+test('Webhook 规则支持 Spring Boot 3/4 与 JDK 17/21 组合', () => {
+	const boot3 = runProcess('dk_webhook', { SpringBootVersion: '3', JdkVersion: 'JDK 17' });
+	assert.equal(boot3.SpringBootVersion, '3.5.16');
+	assert.equal(boot3.SpringBootMajorVersion, '3');
+	assert.equal(boot3.JdkVersion, 'VERSION_17');
+	assert.equal(boot3.JdkVersionNumber, '17');
+
+	const boot4 = runProcess('dk_webhook', { SpringBootVersion: '4', JdkVersion: 'JDK 21' });
+	assert.equal(boot4.SpringBootVersion, '4.2.0');
+	assert.equal(boot4.SpringBootMajorVersion, '4');
+	assert.equal(boot4.JdkVersion, 'VERSION_21');
+	assert.equal(boot4.JdkVersionNumber, '21');
+
+	const invalidCombination = JSON.parse(
+		ruleRuntime.runProcess(
+			'dk_webhook',
+			JSON.stringify({
+				ruleFileName: 'dk_webhook',
+				values: { SpringBootVersion: '3', JdkVersion: '21' },
+				rule: {}
+			})
+		)
+	);
+	assert.match(invalidCombination.error, /Spring Boot 3 的 Webhook 模板只支持 JDK 17/);
 });
 
 test('SSO 规则根据用户输入动态生成任意环境地址字段', () => {

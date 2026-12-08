@@ -1,0 +1,18 @@
+# 默认在当前节点部署并激活 local Profile。
+hosts:
+  type: local
+  port: {{.ServerPort}}
+
+# 如需按主机选择环境，可改成：
+#hosts:
+#  type: default
+#  port: {{.ServerPort}}
+#  host_name:
+#    local:
+#      - dev-host-1
+#    poc:
+#      - poc-host-1
+#    prod:
+#      - prod-host-1
+#
+# 环境名称可自由定义，启动脚本会将其传给 --spring.profiles.active。

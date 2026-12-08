@@ -47,6 +47,16 @@ function javaValues(caseName, jdkVersion) {
 	};
 }
 
+function webhookValues(caseName, springBootVersion, jdkVersion) {
+	return {
+		ProjectName: `dk_validation_${caseName.replaceAll('-', '_')}`,
+		ModuleName: 'demo',
+		ServerPort: '9750',
+		SpringBootVersion: springBootVersion,
+		JdkVersion: jdkVersion
+	};
+}
+
 function segmentValues(caseName, jdkVersion) {
 	return {
 		ProjectName: `dk_validation_${caseName.replaceAll('-', '_')}`,
@@ -192,6 +202,33 @@ const cases = [
 			PluginName: 'segment-plugin-validation',
 			WebServerUrl: 'http://localhost:8107/api/demo/acceptMessage'
 		}
+	},
+	{
+		name: 'webhook-boot3-jdk17',
+		ruleFileName: 'dk_webhook',
+		kind: 'gradle',
+		jdkVersion: '17',
+		springBootVersion: '3.5.16',
+		webhook: true,
+		values: webhookValues('webhook-boot3-jdk17', '3', '17')
+	},
+	{
+		name: 'webhook-boot4-jdk17',
+		ruleFileName: 'dk_webhook',
+		kind: 'gradle',
+		jdkVersion: '17',
+		springBootVersion: '4.2.0',
+		webhook: true,
+		values: webhookValues('webhook-boot4-jdk17', '4', '17')
+	},
+	{
+		name: 'webhook-boot4-jdk21',
+		ruleFileName: 'dk_webhook',
+		kind: 'gradle',
+		jdkVersion: '21',
+		springBootVersion: '4.2.0',
+		webhook: true,
+		values: webhookValues('webhook-boot4-jdk21', '4', '21')
 	},
 	{
 		name: 'sso-microsoft-oidc',
@@ -456,6 +493,115 @@ function validateJdkModule(caseName, projectDirectory, jdkVersion) {
 	}
 }
 
+function validateWebhookProject(testCase, projectDirectory, files) {
+	const caseName = testCase.name;
+	const projectName = testCase.values.ProjectName;
+	const jdkVersion = testCase.jdkVersion;
+	const springBootVersion = testCase.springBootVersion;
+	const requiredFiles = [
+		'.gitignore',
+		'app/build.gradle.kts',
+		'app/src/main/java/com/sensorsdata/processor/WebhookProcessor.java',
+		'webhook/build.gradle.kts',
+		'app/src/main/resources/application.yaml',
+		'dingkai/demo/bin/run.sh',
+		'dingkai/demo/bin/start_web.sh',
+		'dingkai/construction_blueprint/blueprint_2_1/config.yaml',
+		'dingkai/construction_blueprint/blueprint_2_1/declarative_desc/dk_product_component.yaml.j2',
+		`dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_${projectName}-api-backend-conf.j2`,
+		`dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_${projectName}-nginx-conf.j2`,
+		`dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_${projectName}.py`
+	];
+	for (const fileName of requiredFiles) {
+		if (!files.includes(fileName)) {
+			throw new Error(`${caseName}: Webhook 文件缺失: ${fileName}`);
+		}
+	}
+	for (const fileName of files) {
+		if (
+			fileName.includes('/build/') ||
+			fileName.includes('/.gradle/') ||
+			fileName.startsWith('appserver/') ||
+			/\.(tar|gz|log|docx)$/.test(fileName)
+		) {
+			throw new Error(`${caseName}: Webhook 模板包含构建产物: ${fileName}`);
+		}
+		if (fileName.endsWith('.jar') && fileName !== 'gradle/wrapper/gradle-wrapper.jar') {
+			throw new Error(`${caseName}: Webhook 模板包含 JAR: ${fileName}`);
+		}
+	}
+
+	const appConfig = readFileSync(
+		join(projectDirectory, 'app/src/main/resources/application.yaml'),
+		'utf8'
+	);
+	const buildScript = readFileSync(join(projectDirectory, 'app/build.gradle.kts'), 'utf8');
+	const versions = readFileSync(join(projectDirectory, 'gradle/libs.versions.toml'), 'utf8');
+	const settings = readFileSync(join(projectDirectory, 'settings.gradle.kts'), 'utf8');
+	const gitignore = readFileSync(join(projectDirectory, '.gitignore'), 'utf8');
+	const component = readFileSync(
+		join(
+			projectDirectory,
+			'dingkai/construction_blueprint/blueprint_2_1/declarative_desc/dk_product_component.yaml.j2'
+		),
+		'utf8'
+	);
+	for (const [fileName, content] of [
+		['application.yaml', appConfig],
+		['app/build.gradle.kts', buildScript],
+		['gradle/libs.versions.toml', versions]
+	]) {
+		if (/宝兰德|\bbes\b/i.test(content)) {
+			throw new Error(`${caseName}: ${fileName} 仍包含宝兰德 BES 配置`);
+		}
+		if (/springKafka|rxJava3|mybatis|mysql/i.test(content)) {
+			throw new Error(`${caseName}: ${fileName} 仍包含项目业务依赖`);
+		}
+	}
+	if (!appConfig.includes('port: 9750') || !appConfig.includes('name: demo')) {
+		throw new Error(`${caseName}: 端口或模块名称未写入 application.yaml`);
+	}
+	if (!settings.includes('rootProject.name = "demo"')) {
+		throw new Error(`${caseName}: settings.gradle.kts 项目名称未替换`);
+	}
+	if (!component.includes(`name: ${projectName}`) || !component.includes(`azul${jdkVersion}:`)) {
+		throw new Error(`${caseName}: 产品组件蓝图变量未替换`);
+	}
+	if (!versions.includes(`springBoot = "${springBootVersion}"`)) {
+		throw new Error(`${caseName}: Spring Boot 版本未写入版本目录`);
+	}
+	if (springBootVersion.startsWith('4')) {
+		if (!buildScript.includes('org.springframework.boot:spring-boot-starter-webmvc')) {
+			throw new Error(`${caseName}: Spring Boot 4 缺少 spring-boot-starter-webmvc`);
+		}
+	} else if (!buildScript.includes('libs.springBootStarterWeb')) {
+		throw new Error(`${caseName}: Spring Boot 3 缺少 springBootStarterWeb`);
+	}
+	const runScript = readFileSync(join(projectDirectory, 'dingkai/demo/bin/run.sh'), 'utf8');
+	if (
+		!runScript.includes(`required_java_version=${jdkVersion}`) ||
+		!runScript.includes(`azul${jdkVersion}`)
+	) {
+		throw new Error(`${caseName}: 启动脚本 JDK 版本不正确`);
+	}
+	const nginxLocation = readFileSync(
+		join(
+			projectDirectory,
+			`dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_${projectName}-nginx-conf.j2`
+		),
+		'utf8'
+	);
+	if (
+		!nginxLocation.includes('location ^~ /api/demo/webhook') ||
+		!nginxLocation.includes('proxy_pass http://demo/demo')
+	) {
+		throw new Error(`${caseName}: Webhook nginx 配置未正确渲染`);
+	}
+	if (!gitignore.includes('build/') || !gitignore.includes('dingkai/azul17')) {
+		throw new Error(`${caseName}: .gitignore 缺少构建产物规则`);
+	}
+}
+
 async function waitForGlobal(name) {
 	for (let attempt = 0; attempt < 100; attempt++) {
 		if (typeof globalThis[name] === 'function') {
@@ -532,6 +678,9 @@ try {
 		}
 		if (testCase.ruleFileName === 'dk_sso') {
 			validateSsoProject(testCase.name, projectDirectory, files);
+		}
+		if (testCase.webhook) {
+			validateWebhookProject(testCase, projectDirectory, files);
 		}
 		if (testCase.kind === 'gradle') {
 			validateJdkModule(testCase.name, projectDirectory, testCase.jdkVersion);

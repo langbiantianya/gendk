@@ -31,6 +31,9 @@ func sampleData(rule rules.RuleData) map[string]any {
 		delete(data, "JdkVersion")
 		delete(data, "JdkVersionNumber")
 		delete(data, "Libs")
+	case "dk_webhook":
+		data["SpringBootVersion"] = "3.5.16"
+		data["SpringBootMajorVersion"] = "3"
 	case "dk_segment_plugin":
 		data = map[string]any{
 			"ProjectName":  "segment-demo-plugin",
@@ -104,8 +107,8 @@ func assertJreModule(t *testing.T, files map[string][]byte, moduleName string) {
 
 func TestAllRulesGenerateZip(t *testing.T) {
 	allRules := rules.MaoRules.GetAllRules()
-	if len(allRules) != 10 {
-		t.Fatalf("规则数量为 %d，期望 10", len(allRules))
+	if len(allRules) != 11 {
+		t.Fatalf("规则数量为 %d，期望 11", len(allRules))
 	}
 
 	for _, rule := range allRules {
@@ -391,6 +394,193 @@ func TestGoWebNginxRendering(t *testing.T) {
 	if _, ok := withNginx["dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_dk_test.py"]; !ok {
 		t.Error("Go Web 没有生成 nginx 动态上游脚本")
 	}
+}
+
+func TestGenericWebhookTemplate(t *testing.T) {
+	rule, err := rules.MaoRules.GetRules("Webhook")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, component := range rule.Components {
+		if component.Key == "EnableNginx" {
+			t.Fatal("Webhook 模板不应提供 nginx 开关")
+		}
+	}
+
+	files := zipFiles(t, mustGenerate(t, NewTemplate(sampleData(rule), rule)))
+	requiredFiles := []string{
+		".gitignore",
+		"README.md",
+		"settings.gradle.kts",
+		"app/build.gradle.kts",
+		"app/src/main/java/com/sensorsdata/processor/WebhookProcessor.java",
+		"app/src/main/resources/application.yaml",
+		"webhook/build.gradle.kts",
+		"dingkai/demo/bin/run.sh",
+		"dingkai/demo/bin/start_web.sh",
+		"dingkai/construction_blueprint/blueprint_2_1/config.yaml",
+		"dingkai/construction_blueprint/blueprint_2_1/declarative_desc/dk_product_component.yaml.j2",
+		"dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_dk_test-api-backend-conf.j2",
+		"dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_dk_test-nginx-conf.j2",
+		"dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_dk_test.py",
+	}
+	for _, fileName := range requiredFiles {
+		if _, ok := files[fileName]; !ok {
+			t.Errorf("通用 Webhook 模板缺少文件: %s", fileName)
+		}
+	}
+
+	for name := range files {
+		if strings.Contains(name, "/build/") || strings.Contains(name, "/.gradle/") {
+			t.Errorf("模板包含构建目录: %s", name)
+		}
+		if strings.HasSuffix(name, ".jar") && name != "gradle/wrapper/gradle-wrapper.jar" {
+			t.Errorf("模板包含多余 JAR: %s", name)
+		}
+	}
+
+	appConfig := string(files["app/src/main/resources/application.yaml"])
+	for _, expected := range []string{
+		"port: 9750",
+		"name: demo",
+		"url-mappings: /demo/*",
+		"WEBHOOK_SECRET_TOKEN",
+	} {
+		if !strings.Contains(appConfig, expected) {
+			t.Errorf("application.yaml 缺少 %q:\n%s", expected, appConfig)
+		}
+	}
+
+	settings := string(files["settings.gradle.kts"])
+	if !strings.Contains(settings, `rootProject.name = "demo"`) ||
+		!strings.Contains(settings, `id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"`) {
+		t.Errorf("settings.gradle.kts 未正确渲染:\n%s", settings)
+	}
+
+	versions := string(files["gradle/libs.versions.toml"])
+	buildScript := string(files["app/build.gradle.kts"])
+	for name, content := range map[string]string{
+		"gradle/libs.versions.toml": versions,
+		"app/build.gradle.kts":      buildScript,
+	} {
+		if strings.Contains(strings.ToLower(content), "bes") || strings.Contains(content, "宝兰德") {
+			t.Errorf("%s 仍包含宝兰德 BES 配置", name)
+		}
+	}
+	if strings.Contains(versions, "springKafka") ||
+		strings.Contains(versions, "rxJava3") ||
+		strings.Contains(buildScript, "spring-boot-starter-tomcat") {
+		t.Error("通用 Webhook 模板仍包含业务依赖或 Tomcat 排除配置")
+	}
+	if !strings.Contains(buildScript, `tasks.register("downloadJre")`) ||
+		!strings.Contains(buildScript, `tasks.register("打包")`) ||
+		!strings.Contains(buildScript, `"Gradle-Version"`) {
+		t.Error("Webhook 定开打包配置不完整")
+	}
+
+	nginxUpstream := string(files["dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_dk_test-api-backend-conf.j2"])
+	nginxLocation := string(files["dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/dingkai_dk_test-nginx-conf.j2"])
+	if !strings.Contains(nginxUpstream, "upstream demo") || !strings.Contains(nginxUpstream, "{{hosts}}") {
+		t.Errorf("Webhook nginx upstream 配置不正确:\n%s", nginxUpstream)
+	}
+	if !strings.Contains(nginxLocation, "location ^~ /api/demo/webhook") ||
+		!strings.Contains(nginxLocation, "proxy_pass http://demo/demo") {
+		t.Errorf("Webhook nginx location 配置不正确:\n%s", nginxLocation)
+	}
+
+	runScript := string(files["dingkai/demo/bin/run.sh"])
+	if !strings.Contains(runScript, "azul17") ||
+		!strings.Contains(runScript, "ACTIVITE_PROFILE") {
+		t.Error("Webhook 启动脚本缺少 JDK 17 或动态 Profile 支持")
+	}
+	assertJreModule(t, files, "azul17")
+}
+
+func TestGeneratedWebhookScriptsShellSyntax(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("bash 不可用，跳过启动脚本语法检查")
+	}
+
+	rule, err := rules.MaoRules.GetRules("Webhook")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := zipFiles(t, mustGenerate(t, NewTemplate(sampleData(rule), rule)))
+	for _, scriptName := range []string{"run.sh", "start_web.sh"} {
+		scriptPath := filepath.Join(t.TempDir(), scriptName)
+		if err := os.WriteFile(scriptPath, files["dingkai/demo/bin/"+scriptName], 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if output, err := exec.Command("bash", "-n", scriptPath).CombinedOutput(); err != nil {
+			t.Fatalf("%s 语法错误: %v\n%s", scriptName, err, output)
+		}
+	}
+}
+
+func TestGenericWebhookSpringBoot4AndJdk21(t *testing.T) {
+	rule, err := rules.MaoRules.GetRules("Webhook")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var jdk21OptionFound bool
+	for _, component := range rule.Components {
+		if component.Key != "JdkVersion" {
+			continue
+		}
+		if len(component.Options) != 2 {
+			t.Fatalf("Webhook JDK 选项数量为 %d，期望 2", len(component.Options))
+		}
+		for _, option := range component.Options {
+			if option.Value == "21" {
+				jdk21OptionFound = true
+				if len(option.When) != 1 ||
+					option.When[0].Key != "SpringBootVersion" ||
+					len(option.When[0].Equals) != 1 ||
+					option.When[0].Equals[0] != "4" {
+					t.Error("JDK 21 应在 Spring Boot 4 下显示")
+				}
+			}
+		}
+	}
+	if !jdk21OptionFound {
+		t.Fatal("Webhook 规则缺少 JDK 21 选项")
+	}
+
+	data := sampleData(rule)
+	data["SpringBootVersion"] = "4.2.0"
+	data["SpringBootMajorVersion"] = "4"
+	data["JdkVersion"] = "VERSION_21"
+	data["JdkVersionNumber"] = "21"
+	files := zipFiles(t, mustGenerate(t, NewTemplate(data, rule)))
+
+	versions := string(files["gradle/libs.versions.toml"])
+	if !strings.Contains(versions, `springBoot = "4.2.0"`) {
+		t.Errorf("Spring Boot 4 版本未写入版本目录:\n%s", versions)
+	}
+	buildScript := string(files["app/build.gradle.kts"])
+	for _, expected := range []string{
+		`implementation("org.springframework.boot:spring-boot-starter-webmvc")`,
+		`"Spring-Boot-Version" to "4.2.0"`,
+		`val jreVersion = "21"`,
+		`zulu21.54.201-ca-jre21.0.13.1`,
+		`azul${jreVersion}`,
+	} {
+		if !strings.Contains(buildScript, expected) {
+			t.Errorf("Spring Boot 4 JDK 21 构建配置缺少 %q:\n%s", expected, buildScript)
+		}
+	}
+	if strings.Contains(buildScript, "libs.springBootStarterWeb") {
+		t.Error("Spring Boot 4 不应使用旧的 spring-boot-starter-web 依赖别名")
+	}
+
+	runScript := string(files["dingkai/demo/bin/run.sh"])
+	for _, expected := range []string{"required_java_version=21", "azul21"} {
+		if !strings.Contains(runScript, expected) {
+			t.Errorf("Spring Boot 4 JDK 21 启动脚本缺少 %q:\n%s", expected, runScript)
+		}
+	}
+	assertJreModule(t, files, "azul21")
 }
 
 func TestSpringBootJdk17ConditionalPackaging(t *testing.T) {

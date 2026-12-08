@@ -1,0 +1,98 @@
+{
+	"version": 1,
+	"name": "Webhook",
+	"group": "定开web",
+	"outputName": "{{.ProjectName}}.zip",
+	"components": [
+		{
+			"label": "项目名称",
+			"tips": "dk_demo_webhook",
+			"type": "text",
+			"key": "ProjectName",
+			"validate": {
+				"required": true,
+				"validatorExpr": {
+					"type": "pattern",
+					"rule": "^[A-Za-z][A-Za-z0-9_-]*$",
+					"message": "只能使用字母、数字、下划线和中划线，且必须以字母开头"
+				}
+			}
+		},
+		{
+			"label": "模块名称",
+			"tips": "webhook",
+			"type": "text",
+			"key": "ModuleName",
+			"validate": {
+				"required": true,
+				"validatorExpr": {
+					"type": "pattern",
+					"rule": "^[A-Za-z][A-Za-z0-9_-]*$",
+					"message": "只能使用字母、数字、下划线和中划线，且必须以字母开头"
+				}
+			}
+		},
+		{
+			"label": "服务端口",
+			"tips": "9700-9800",
+			"type": "text",
+			"key": "ServerPort",
+			"validate": {
+				"required": true,
+				"validatorExpr": {
+					"type": "pattern",
+					"rule": "^(?:97[0-9]{2}|9800)$",
+					"message": "请输入 9700-9800 之间的端口号"
+				}
+			}
+		},
+		{
+			"label": "Spring Boot 版本",
+			"tips": "选择 Spring Boot 3 或 Spring Boot 4",
+			"type": "select",
+			"key": "SpringBootVersion",
+			"options": [
+				{ "label": "Spring Boot 3", "value": "3", "default": true },
+				{ "label": "Spring Boot 4", "value": "4" }
+			],
+			"validate": { "required": true }
+		},
+		{
+			"label": "Java 版本",
+			"tips": "Spring Boot 3 支持 JDK 17；Spring Boot 4 支持 JDK 17/21",
+			"type": "select",
+			"key": "JdkVersion",
+			"options": [
+				{ "label": "JDK 17", "value": "17", "default": true },
+				{
+					"label": "JDK 21",
+					"value": "21",
+					"when": [{ "key": "SpringBootVersion", "equals": ["4"] }]
+				}
+			],
+			"validate": { "required": true }
+		}
+	],
+	"variable": [
+		{ "filePath": "README.md", "type": "text" },
+		{ "filePath": "app/build.gradle.kts", "type": "text" },
+		{ "filePath": "gradle/libs.versions.toml", "type": "text" },
+		{ "filePath": "settings.gradle.kts", "type": "text" },
+		{ "filePath": "app/src/main/resources/application.yaml", "type": "text" },
+		{ "filePath": "dingkai/moduleName/bin/*.sh", "type": "text" },
+		{ "filePath": "dingkai/construction_blueprint/blueprint_2_1/config.yaml", "type": "text" },
+		{
+			"filePath": "dingkai/construction_blueprint/blueprint_2_1/declarative_desc/*.yaml*",
+			"type": "text"
+		},
+		{
+			"filePath": "dingkai/construction_blueprint/blueprint_2_1/data/template/nginx/*.j2",
+			"type": "text"
+		}
+	],
+	"path": [
+		{ "source": "moduleName", "valueKey": "ModuleName" },
+		{ "source": "ProjectName", "valueKey": "ProjectName" },
+		{ "source": "gitignore", "target": ".gitignore" }
+	]
+}
