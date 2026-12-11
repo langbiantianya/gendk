@@ -11,6 +11,9 @@ import com.sensorsdata.analytics.sso.service.impl.OAuthCompatibilityTokenStore;
 import com.sensorsdata.analytics.sso.utils.SsoLogUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -168,7 +171,10 @@ public class SsoLoginController {
     }
 
     private LoginServerUserInfo readLoginUserInfo(HttpServletRequest request) {
-        String username = request.getParameter("username");
+        String username = firstNonBlank(
+                request.getParameter("username"),
+                request.getParameter("account_name"),
+                request.getParameter("accountName"));
         String password = request.getParameter("password");
         if (StringUtils.isNotBlank(username) || StringUtils.isNotBlank(password)) {
             LoginServerUserInfo userInfo = new LoginServerUserInfo();
@@ -177,9 +183,46 @@ public class SsoLoginController {
             return userInfo;
         }
         try {
-            return objectMapper.readValue(request.getInputStream(), LoginServerUserInfo.class);
+            String body = new String(
+                    request.getInputStream().readAllBytes(),
+                    StandardCharsets.UTF_8);
+            if (StringUtils.isBlank(body)) {
+                return null;
+            }
+            try {
+                return objectMapper.readValue(body, LoginServerUserInfo.class);
+            } catch (Exception jsonException) {
+                return parseFormCredentials(body, jsonException);
+            }
         } catch (Exception e) {
+            log.warn("SSO_USERINFO_CREDENTIAL_PARSE_FAILED contentType={}, contentLength={}",
+                    request.getContentType(), request.getContentLengthLong(), e);
             throw new IllegalArgumentException("failed to read login credentials", e);
         }
+    }
+
+    private LoginServerUserInfo parseFormCredentials(
+            String body, Exception jsonException) {
+        Map<String, String> values = new LinkedHashMap<>();
+        for (String pair : body.split("&")) {
+            String[] parts = pair.split("=", 2);
+            if (parts.length == 2) {
+                values.put(
+                        URLDecoder.decode(parts[0], StandardCharsets.UTF_8),
+                        URLDecoder.decode(parts[1], StandardCharsets.UTF_8));
+            }
+        }
+        String username = firstNonBlank(
+                values.get("username"),
+                values.get("account_name"),
+                values.get("accountName"));
+        if (StringUtils.isBlank(username) && StringUtils.isBlank(values.get("password"))) {
+            throw new IllegalArgumentException(
+                    "failed to read login credentials", jsonException);
+        }
+        LoginServerUserInfo userInfo = new LoginServerUserInfo();
+        userInfo.setUsername(username);
+        userInfo.setPassword(values.get("password"));
+        return userInfo;
     }
 }

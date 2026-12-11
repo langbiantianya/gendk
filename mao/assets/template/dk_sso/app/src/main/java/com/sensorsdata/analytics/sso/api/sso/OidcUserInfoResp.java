@@ -13,6 +13,8 @@ public class OidcUserInfoResp {
     private String sub;
     private String name;
     private String email;
+    private String mail;
+    private String userPrincipalName;
     private String preferredUsername;
     private String givenName;
     private String familyName;

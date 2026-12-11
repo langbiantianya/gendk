@@ -28,13 +28,13 @@ public final class HttpUtils {
         }
         catch (HttpClientErrorException e) {
             if (retry > 0) {
-                log.warn("SSO_PLATFORM_HTTP_POST_RETRY target={}, status={}, retry={}",
-                        SsoLogUtils.safeUri(url), e.getStatusCode(), retry);
+                log.warn("SSO_PLATFORM_HTTP_POST_RETRY target={}, status={}, retry={}, responseBody={}",
+                        SsoLogUtils.safeUri(url), e.getStatusCode(), retry, e.getResponseBodyAsString());
                 Thread.sleep(interval);
                 return HttpUtils.post(url, body, responseClass, retry - 1, interval);
             }
-            log.error("SSO_PLATFORM_HTTP_POST_FAILED target={}, status={}",
-                    SsoLogUtils.safeUri(url), e.getStatusCode());
+            log.error("SSO_PLATFORM_HTTP_POST_FAILED target={}, status={}, responseBody={}",
+                    SsoLogUtils.safeUri(url), e.getStatusCode(), e.getResponseBodyAsString());
             throw e;
         }
         catch (Exception e) {
@@ -58,13 +58,13 @@ public final class HttpUtils {
         }
         catch (HttpClientErrorException e) {
             if (retry > 0) {
-                log.warn("SSO_PLATFORM_HTTP_GET_RETRY target={}, status={}, retry={}",
-                        SsoLogUtils.safeUri(url), e.getStatusCode(), retry);
+                log.warn("SSO_PLATFORM_HTTP_GET_RETRY target={}, status={}, retry={}, responseBody={}",
+                        SsoLogUtils.safeUri(url), e.getStatusCode(), retry, e.getResponseBodyAsString());
                 Thread.sleep(interval);
                 return HttpUtils.get(url, responseClass, retry - 1, interval);
             }
-            log.error("SSO_PLATFORM_HTTP_GET_FAILED target={}, status={}",
-                    SsoLogUtils.safeUri(url), e.getStatusCode());
+            log.error("SSO_PLATFORM_HTTP_GET_FAILED target={}, status={}, responseBody={}",
+                    SsoLogUtils.safeUri(url), e.getStatusCode(), e.getResponseBodyAsString());
             throw e;
         }
         catch (Exception e) {

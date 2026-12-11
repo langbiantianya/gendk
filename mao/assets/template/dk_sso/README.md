@@ -185,7 +185,7 @@ sbpadmin business_config set -p sbp -k oauth_authorize_url -v "${SSO_PUBLIC_BASE
 sbpadmin business_config set -p sbp -k oauth_redirect_uri -v "${SENSORS_PUBLIC_BASE_URL}/"
 sbpadmin business_config set -p sbp -k oauth_access_token_request_uri -v "${SSO_INTERNAL_BASE_URL}/api/sso/token"
 sbpadmin business_config set -p sbp -k default_fetcher_request_uri -v "${SSO_INTERNAL_BASE_URL}/api/sso/userinfo"
-sbpadmin business_config -a set -p sbp -k login_user_info_api -v "${SSO_INTERNAL_BASE_URL}/userinfo"
+sbpadmin business_config -a set -p sbp -k login_user_info_api -v "${SSO_INTERNAL_BASE_URL}/api/sso/userinfo"
 # 不使用标准的oauth https://manual.sensorsdata.cn/sa/docs/tech_super_three_oauth/v0300#%E4%BD%BF%E7%94%A8_OpenID_%E6%A0%87%E5%87%86_UserInfo_%E6%8E%A5%E5%8F%A3%E6%A0%BC%E5%BC%8F
 sbpadmin business_config set -p sbp -k use_open_id_user_info_fetcher -v false
 

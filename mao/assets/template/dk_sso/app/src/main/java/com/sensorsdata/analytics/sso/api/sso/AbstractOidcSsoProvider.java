@@ -49,11 +49,26 @@ public abstract class AbstractOidcSsoProvider
 
     @Override
     public Map<String, Object> loadUserInfo(String accessToken) {
+        return loadUserInfo(accessToken, null);
+    }
+
+    @Override
+    protected Map<String, Object> loadUserInfo(OAuthTokenResponse token) {
+        return loadUserInfo(
+                token == null ? null : token.getAccessToken(),
+                token);
+    }
+
+    private Map<String, Object> loadUserInfo(
+            String accessToken, OAuthTokenResponse token) {
         String url = userInfoUrl();
         log.info("SSO_OIDC_USERINFO_START provider={}, endpoint={}",
                 identityProvider(), SsoLogUtils.safeUri(url));
         try {
             OidcUserInfoResp user = OidcApi.userInfo(url, accessToken);
+            if (token != null) {
+                OidcTokenClaims.enrich(user, token);
+            }
             Map<String, Object> attributes = OidcProfileMapper.toAttributes(user);
             log.info("SSO_OIDC_USERINFO_SUCCESS provider={}, username={}",
                     identityProvider(),

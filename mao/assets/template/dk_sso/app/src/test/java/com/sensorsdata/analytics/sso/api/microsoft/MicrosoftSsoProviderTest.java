@@ -2,6 +2,8 @@ package com.sensorsdata.analytics.sso.api.microsoft;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.sensorsdata.analytics.sso.api.sso.OidcProfileMapper;
+import com.sensorsdata.analytics.sso.api.sso.OidcUserInfoResp;
 import com.sensorsdata.analytics.sso.api.sso.Saml2ResponseValidator;
 import com.sensorsdata.analytics.sso.api.sso.SsoProvider;
 import com.sensorsdata.analytics.sso.api.sso.SsoProviderRegistry;
@@ -34,7 +36,7 @@ class MicrosoftSsoProviderTest {
         assertThat(redirect.parameters())
                 .containsEntry("response_type", "code")
                 .containsEntry("client_id", "client-id")
-                .containsEntry("scope", "openid profile email");
+                .containsEntry("scope", "openid profile email User.Read");
         assertThat(AesUtil.decrypt(redirect.parameters().get("state")))
                 .isEqualTo("https://platform.example.com/oauth/callback");
     }
@@ -50,7 +52,106 @@ class MicrosoftSsoProviderTest {
         SsoProvider.AuthorizationRedirect redirect =
                 registry.current().createAuthorizationRequest(
                         "https://platform.example.com/oauth/callback", "code");
-        assertThat(redirect.parameters()).containsEntry("scope", "openid profile email");
+        assertThat(redirect.parameters())
+                .containsEntry("scope", "openid profile email User.Read");
+    }
+
+    @Test
+    void oidcUsernameUsesEmailInsteadOfDisplayName() {
+        OidcUserInfoResp user = new OidcUserInfoResp();
+        user.setSub("microsoft-subject");
+        user.setName("快快");
+        user.setPreferredUsername("display-name");
+        user.setEmail("user@example.com");
+
+        assertThat(OidcProfileMapper.toAttributes(user))
+                .containsEntry("username", "user@example.com")
+                .containsEntry("preferred_username", "user@example.com")
+                .containsEntry("user_cname", "快快")
+                .containsEntry("email", "user@example.com");
+    }
+
+    @Test
+    void oidcUsernameUsesEmailShapedPreferredUsernameWhenEmailIsMissing() {
+        OidcUserInfoResp user = new OidcUserInfoResp();
+        user.setName("快快");
+        user.setPreferredUsername("user@example.com");
+
+        assertThat(OidcProfileMapper.toAttributes(user))
+                .containsEntry("username", "user@example.com")
+                .containsEntry("email", "user@example.com");
+    }
+
+    @Test
+    void oidcUsernameDoesNotFallbackToDisplayName() {
+        OidcUserInfoResp user = new OidcUserInfoResp();
+        user.setName("快快");
+
+        assertThat(OidcProfileMapper.toAttributes(user).get("username")).isNull();
+    }
+
+    @Test
+    void graphUserInfoUsesPrincipalNameAsUsernameWhenEmailIsMissing() {
+        OidcMicrosoftSsoProvider provider =
+                new OidcMicrosoftSsoProvider(config(SsoProtocol.OIDC));
+        MicrosoftUserInfoResp user = new MicrosoftUserInfoResp();
+        user.setId("microsoft-object-id");
+        user.setDisplayName("快快");
+        user.setUserPrincipalName("user@example.com");
+
+        assertThat(provider.toAttributes(user))
+                .containsEntry("sub", "microsoft-object-id")
+                .containsEntry("username", "user@example.com")
+                .containsEntry("preferred_username", "user@example.com")
+                .containsEntry("user_cname", "快快");
+        assertThat(provider.toAttributes(user).get("email")).isNull();
+    }
+
+    @Test
+    void graphUserInfoUsesMailAsUsernameWhenPresent() {
+        OidcMicrosoftSsoProvider provider =
+                new OidcMicrosoftSsoProvider(config(SsoProtocol.OIDC));
+        MicrosoftUserInfoResp user = new MicrosoftUserInfoResp();
+        user.setDisplayName("快快");
+        user.setMail("user@example.com");
+
+        assertThat(provider.toAttributes(user))
+                .containsEntry("username", "user@example.com")
+                .containsEntry("email", "user@example.com");
+    }
+
+    @Test
+    void graphUserInfoUsesEmailIdentityForGuestUser() {
+        OidcMicrosoftSsoProvider provider =
+                new OidcMicrosoftSsoProvider(config(SsoProtocol.OIDC));
+        MicrosoftUserInfoResp user = new MicrosoftUserInfoResp();
+        user.setDisplayName("快快");
+        user.setUserPrincipalName(
+                "user_example.com#EXT#@tenant.onmicrosoft.com");
+        MicrosoftUserInfoResp.Identity identity = new MicrosoftUserInfoResp.Identity();
+        identity.setSignInType("emailAddress");
+        identity.setIssuerAssignedId("user@example.com");
+        user.setIdentities(List.of(identity));
+
+        assertThat(provider.toAttributes(user))
+                .containsEntry("username", "user@example.com")
+                .containsEntry("email", "user@example.com");
+    }
+
+    @Test
+    void graphUserInfoFallsBackToPrincipalNameWhenEmailIsMissing() {
+        OidcMicrosoftSsoProvider provider =
+                new OidcMicrosoftSsoProvider(config(SsoProtocol.OIDC));
+        MicrosoftUserInfoResp user = new MicrosoftUserInfoResp();
+        user.setDisplayName("快快");
+        String principalName =
+                "user_example.com#EXT#@tenant.onmicrosoft.com";
+        user.setUserPrincipalName(principalName);
+
+        assertThat(provider.toAttributes(user))
+                .containsEntry("username", principalName)
+                .containsEntry("preferred_username", principalName);
+        assertThat(provider.toAttributes(user).get("email")).isNull();
     }
 
     @Test

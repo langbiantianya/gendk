@@ -56,7 +56,7 @@ public class SsoConfig {
         @Override
         public String resolveScope() {
             return StringUtils.defaultIfBlank(
-                    oidc.getScope(), "openid profile email");
+                    oidc.getScope(), "openid profile email User.Read");
         }
 
         @Override

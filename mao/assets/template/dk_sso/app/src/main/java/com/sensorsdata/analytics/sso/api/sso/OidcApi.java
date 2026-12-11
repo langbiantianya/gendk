@@ -1,6 +1,8 @@
 package com.sensorsdata.analytics.sso.api.sso;
 
 import com.sensorsdata.analytics.sso.utils.SsoLogUtils;
+import com.sensorsdata.analytics.sso.utils.JsonUtil;
+import java.io.IOException;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import lombok.experimental.UtilityClass;
@@ -68,13 +70,19 @@ public class OidcApi {
         log.info("SSO_OIDC_USERINFO_REQUEST endpoint={}",
                 SsoLogUtils.safeUri(userInfoUrl));
         try {
-            ResponseEntity<OidcUserInfoResp> response = REST_CLIENT.get()
+            ResponseEntity<String> response = REST_CLIENT.get()
                     .uri(userInfoUrl)
                     .headers(headers -> headers.setBearerAuth(accessToken))
                     .retrieve()
-                    .toEntity(OidcUserInfoResp.class);
-            log.info("SSO_OIDC_USERINFO_RESPONSE status={}", response.getStatusCode());
-            return response.getBody();
+                    .toEntity(String.class);
+            log.info("SSO_OIDC_USERINFO_RESPONSE status={}, body={}",
+                    response.getStatusCode(), response.getBody());
+            try {
+                return JsonUtil.fromBean(response.getBody(), OidcUserInfoResp.class);
+            } catch (IOException e) {
+                throw new IllegalArgumentException(
+                        "OIDC userinfo response is not valid JSON", e);
+            }
         } catch (RuntimeException e) {
             log.error("SSO_OIDC_USERINFO_REQUEST_FAILED endpoint={}",
                     SsoLogUtils.safeUri(userInfoUrl), e);

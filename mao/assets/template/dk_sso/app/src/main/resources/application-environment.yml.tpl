@@ -17,7 +17,7 @@ sso:
       base_url: {{ printf "%q" (printf "https://login.microsoftonline.com/%s/oauth2/v2.0" .Env.MicrosoftTenantID) }}
       client_id: {{ printf "%q" .Env.MicrosoftClientID }}
       client_secret: {{ printf "%q" .Env.MicrosoftClientSecret }}
-      scope: "openid profile email"
+      scope: "openid profile email User.Read"
       user_info_url: "https://graph.microsoft.com/oidc/userinfo"
 {{ else }}
     saml:
