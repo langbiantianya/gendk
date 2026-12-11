@@ -37,7 +37,7 @@ sso:
       base_url: "https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0"
       client_id: "${MICROSOFT_CLIENT_ID:}"
       client_secret: "${MICROSOFT_CLIENT_SECRET:}"
-      scope: "openid profile email"
+      scope: "openid profile email User.Read"
       user_info_url: "https://graph.microsoft.com/oidc/userinfo"
 ```
 
@@ -52,7 +52,7 @@ sso:
 | `microsoft.oidc.base_url` | 是 | Microsoft v2.0 OIDC Base URL |
 | `microsoft.oidc.client_id` | 是 | Application (client) ID |
 | `microsoft.oidc.client_secret` | 是 | 客户端密钥 Value |
-| `microsoft.oidc.scope` | 否 | 默认 `openid profile email` |
+| `microsoft.oidc.scope` | 否 | 默认 `openid profile email User.Read` |
 | `microsoft.oidc.user_info_url` | 否 | 默认 Microsoft OIDC UserInfo 地址 |
 
 ### 环境变量
@@ -96,7 +96,7 @@ GET https://login.microsoftonline.com/{tenant_id}/oauth2/v2.0/authorize
 | `client_id` | Microsoft Application ID |
 | `response_type` | `code` |
 | `redirect_uri` | `sso.callback` |
-| `scope` | `openid profile email` |
+| `scope` | `openid profile email User.Read` |
 | `state` | 加密后的神策平台回调地址 |
 
 ### 5.2 Token
@@ -130,7 +130,7 @@ Authorization: Bearer <access_token>
 | `unsupported SSO implementation: MICROSOFT/OAUTH2` | 把 `sso.protocol` 改为 `oidc` |
 | Microsoft 提示重定向地址不合法 | 检查应用注册中的 Web Redirect URI |
 | Token 获取失败 | 检查 Tenant ID、Client ID、Client Secret 和 code 是否过期 |
-| UserInfo 权限不足 | 检查 `openid profile email` 权限和用户同意状态 |
+| UserInfo 权限不足 | 检查 `openid profile email User.Read` 权限和用户同意状态 |
 | 平台用户名为空 | 检查 `preferred_username`、`email` 可选声明 |
 | 平台找不到用户 | 检查用户名映射与神策账号是否一致 |
 
