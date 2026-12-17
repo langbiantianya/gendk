@@ -281,7 +281,7 @@ func TestConditionalNginxAndGeneratedFiles(t *testing.T) {
 func TestSpringBootServerPortRendering(t *testing.T) {
 	configPaths := []string{
 		"src/main/resources/application.yaml",
-		"src/main/resources/application-dev.yaml",
+		"src/main/resources/application-local.yaml",
 		"src/main/resources/application-prod.yaml",
 		"src/main/resources/application-test.yaml",
 		"dingkai/construction_blueprint/blueprint_2_1/config.yaml",

@@ -194,10 +194,109 @@ test('Gradle 依赖由 Go 渲染 Hook 在 build.gradle.kts 原位置生成', () 
 			result.content,
 			[
 				'dependencies {',
-				'    implementation("com.oracle.database.jdbc:ojdbc11:23.9.0.25.07")',
+				'    implementation("com.oracle.database.jdbc:ojdbc11:23.26.4.0.0")',
 				'}'
 			].join('\n')
 		);
+	}
+});
+
+test('Gradle 可选依赖按 Spring Boot 与 JDK 选择最高兼容稳定版本', () => {
+	const sharedDependencies = {
+		'Apache Commons IO': 'commons-io:commons-io:2.22.0',
+		'Spring Boot Starter JDBC': 'org.springframework.boot:spring-boot-starter-jdbc',
+		'Spring Boot Starter Data JPA': 'org.springframework.boot:spring-boot-starter-data-jpa',
+		'Java ORM Bee': 'org.teasoft:bee-all:3.0.0',
+		'MySQL Connector/J': 'com.mysql:mysql-connector-j:26.10.0',
+		'PostgreSQL JDBC Driver': 'org.postgresql:postgresql:42.7.15'
+	};
+	const webDependencies = {
+		'Hutool All': 'cn.hutool:hutool-all:5.8.48',
+		'Apache Commons Lang': 'org.apache.commons:commons-lang3:3.22.0',
+		'Apache Commons Codec': 'commons-codec:commons-codec:1.23.0'
+	};
+	const bootDependencies = {
+		2: {
+			OkHttp: 'com.squareup.okhttp3:okhttp:4.12.1',
+			MyBatis: 'org.mybatis.spring.boot:mybatis-spring-boot-starter:2.3.2',
+			'MyBatis Plus': 'com.baomidou:mybatis-plus-boot-starter:3.5.19'
+		},
+		3: {
+			OkHttp: 'com.squareup.okhttp3:okhttp:5.5.1',
+			MyBatis: 'org.mybatis.spring.boot:mybatis-spring-boot-starter:3.0.5',
+			'MyBatis Plus': 'com.baomidou:mybatis-plus-spring-boot3-starter:3.5.19'
+		},
+		4: {
+			OkHttp: 'com.squareup.okhttp3:okhttp:5.5.1',
+			MyBatis: 'org.mybatis.spring.boot:mybatis-spring-boot-starter:4.1.0',
+			'MyBatis Plus': 'com.baomidou:mybatis-plus-spring-boot4-starter:3.5.19'
+		}
+	};
+	const jdkDependencies = {
+		8: {
+			'Hive JDBC': 'org.apache.hive:hive-jdbc:4.0.1',
+			'Microsoft JDBC Driver For SQL Server': 'com.microsoft.sqlserver:mssql-jdbc:13.6.3.jre8',
+			'Oracle JDBC Driver': 'com.oracle.database.jdbc:ojdbc8:23.26.4.0.0'
+		},
+		17: {
+			'Hive JDBC': 'org.apache.hive:hive-jdbc:4.1.0',
+			'Microsoft JDBC Driver For SQL Server': 'com.microsoft.sqlserver:mssql-jdbc:13.6.3.jre11',
+			'Oracle JDBC Driver': 'com.oracle.database.jdbc:ojdbc11:23.26.4.0.0'
+		},
+		21: {
+			'Hive JDBC': 'org.apache.hive:hive-jdbc:4.2.1',
+			'Microsoft JDBC Driver For SQL Server': 'com.microsoft.sqlserver:mssql-jdbc:13.6.3.jre11',
+			'Oracle JDBC Driver': 'com.oracle.database.jdbc:ojdbc11:23.26.4.0.0'
+		}
+	};
+	const scenarios = [
+		{
+			rules: ['dk_java_web_spring_boot_2', 'dk_segment_manager_spring_boot_2'],
+			bootMajor: 2,
+			jdkVersion: '8'
+		},
+		{
+			rules: ['dk_java_web_spring_boot_2', 'dk_segment_manager_spring_boot_2'],
+			bootMajor: 2,
+			jdkVersion: '17'
+		},
+		{
+			rules: ['dk_java_web_spring_boot_3', 'dk_segment_manager_spring_boot_3'],
+			bootMajor: 3,
+			jdkVersion: '17'
+		},
+		{ rules: ['dk_java_web_spring_boot_4'], bootMajor: 4, jdkVersion: '17' },
+		{ rules: ['dk_java_web_spring_boot_4'], bootMajor: 4, jdkVersion: '21' }
+	];
+	const content = 'dependencies {\n    // __GENDK_GRADLE_DEPENDENCIES__\n}';
+
+	for (const { rules, bootMajor, jdkVersion } of scenarios) {
+		for (const ruleFileName of rules) {
+			const isWebRule = ruleFileName.startsWith('dk_java_web_');
+			const expected = {
+				...sharedDependencies,
+				...bootDependencies[bootMajor],
+				...jdkDependencies[jdkVersion],
+				...(isWebRule ? webDependencies : {})
+			};
+			for (const [name, coordinate] of Object.entries(expected)) {
+				const result = runHook(ruleFileName, {
+					sourcePath: 'build.gradle.kts',
+					targetPath: 'build.gradle.kts',
+					content,
+					values: {
+						JdkVersionNumber: { type: 'text', value: jdkVersion },
+						Libs: { type: 'text', value: [name] }
+					},
+					rule: {}
+				});
+				assert.equal(
+					result.content,
+					['dependencies {', `    implementation("${coordinate}")`, '}'].join('\n'),
+					`${ruleFileName} JDK ${jdkVersion} 的 ${name} 版本不符合预期`
+				);
+			}
+		}
 	}
 });
 

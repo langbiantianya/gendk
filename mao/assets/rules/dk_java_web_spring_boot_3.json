@@ -83,7 +83,7 @@
 		{ "filePath": "build.gradle.kts", "type": "text" },
 		{ "filePath": "settings.gradle.kts", "type": "text" },
 		{ "filePath": "src/main/resources/application.yaml", "type": "text" },
-		{ "filePath": "src/main/resources/application-dev.yaml", "type": "text" },
+		{ "filePath": "src/main/resources/application-local.yaml", "type": "text" },
 		{ "filePath": "src/main/resources/application-prod.yaml", "type": "text" },
 		{ "filePath": "src/main/resources/application-test.yaml", "type": "text" },
 		{ "filePath": "dingkai/moduleName/bin/run.sh", "type": "text" },

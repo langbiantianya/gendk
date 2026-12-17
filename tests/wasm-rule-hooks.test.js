@@ -61,5 +61,5 @@ test('Go/WASM 在渲染前后自行加载 process 与 render Hook', async () => 
 			})
 		)
 	);
-	assert.match(hookResult.content, /ojdbc11:23\.9\.0\.25\.07/);
+	assert.match(hookResult.content, /ojdbc11:23\.26\.4\.0\.0/);
 });

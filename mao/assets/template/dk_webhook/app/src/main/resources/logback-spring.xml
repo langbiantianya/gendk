@@ -28,11 +28,10 @@
         </encoder>
     </appender>
 
-    <!-- local 环境：控制台 + 文件输出 -->
+    <!-- local 环境：仅控制台输出 -->
     <springProfile name="local">
         <root level="info">
             <appender-ref ref="STDOUT" />
-            <appender-ref ref="ROLLING_FILE" />
         </root>
     </springProfile>
 
