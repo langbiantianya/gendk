@@ -3,5 +3,8 @@ spring:
     name: {{.ModuleName}}
     version: 1.0
     description: 定开web模块
+  threads:
+    virtual:
+      enabled: true
 server:
   port: {{.ServerPort}}
