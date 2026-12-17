@@ -31,13 +31,9 @@ spec:
               # 探活相关配置
               liveness_probe:
                 method:
-                  port:
-                    process_keyword: '{{.ModuleName}}_server'  # 进程关键字
+                  http_get:
+                    path: '/actuator/health'
                     port: {{.ServerPort}}
-                period: 60 # 探活间隔
-                retry_interval: 0
-                timeout: 10
-                retry_times: 3
               # 启动相关配置
               start:
                 cmd: 'sh ${DINGKAI_BASE}/program/{{.ProjectName}}/{{.ModuleName}}/bin/run.sh'

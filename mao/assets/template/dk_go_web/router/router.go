@@ -14,6 +14,12 @@ func RegisterRouter(r *gin.Engine) {
 	}
 	r.Use(static.Serve("/static", fs))
 
+	r.GET("/actuator/health", func(c *gin.Context) {
+		c.JSON(200, gin.H{
+			"status": "UP",
+		})
+	})
+
 	// API 路由组（版本控制）
 	api := r.Group("/api/v1")
 
