@@ -20,4 +20,20 @@ class SsoLogUtilsTest {
         assertThat(SsoLogUtils.maskUsername("zhangsan"))
                 .isEqualTo("z***");
     }
+
+    @Test
+    void masksPasswordsInJsonAndFormBodies() {
+        assertThat(SsoLogUtils.maskPassword(
+                "{\"username\":\"alice@example.com\","
+                        + "\"password\":\"p\\\"assword\","
+                        + "\"expired_interval\":10080}"))
+                .isEqualTo("{\"username\":\"alice@example.com\","
+                        + "\"password\":\"******\","
+                        + "\"expired_interval\":10080}");
+        assertThat(SsoLogUtils.maskPassword(
+                "username=alice@example.com&password=secret"
+                        + "&expired_interval=10080"))
+                .isEqualTo("username=alice@example.com&password=******"
+                        + "&expired_interval=10080");
+    }
 }

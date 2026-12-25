@@ -2,9 +2,14 @@ package com.sensorsdata.analytics.sso.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.sensorsdata.analytics.sso.api.LoginApi;
+import com.sensorsdata.analytics.sso.api.LoginApiException;
+import com.sensorsdata.analytics.sso.api.LoginApiResponse;
 import com.sensorsdata.analytics.sso.api.microsoft.OidcMicrosoftSsoProvider;
 import com.sensorsdata.analytics.sso.api.sso.SsoIdentityProvider;
 import com.sensorsdata.analytics.sso.api.sso.SsoProvider;
@@ -13,6 +18,7 @@ import com.sensorsdata.analytics.sso.api.sso.SsoProviderRegistry;
 import com.sensorsdata.analytics.sso.api.sso.SsoUserProfile;
 import com.sensorsdata.analytics.sso.api.wechat.OAuth2WeChatSsoProvider;
 import com.sensorsdata.analytics.sso.api.wecom.OAuth2WeComSsoProvider;
+import com.sensorsdata.analytics.sso.config.ApiConfig;
 import com.sensorsdata.analytics.sso.config.SsoConfig;
 import com.sensorsdata.analytics.sso.metrics.SsoBizMetrics;
 import com.sensorsdata.analytics.sso.model.CheckPasswordResult;
@@ -31,7 +37,8 @@ class SsoServerImplTest {
         SsoConfig config = config();
         SsoProviderRegistry registry = new SsoProviderRegistry(
                 config, List.of(new OidcMicrosoftSsoProvider(config)));
-        SsoServerImpl verifier = new SsoServerImpl(registry, metrics());
+        SsoServerImpl verifier = new SsoServerImpl(
+                registry, metrics(), new ApiConfig(), mock(LoginApi.class));
 
         MockHttpServletRequest authorize = new MockHttpServletRequest(
                 "GET", "/sso/authorize");
@@ -59,7 +66,9 @@ class SsoServerImplTest {
         config.getWecom().getOauth().setCorpSecret("corp-secret");
         SsoServerImpl verifier = new SsoServerImpl(
                 new SsoProviderRegistry(config, List.of(new OAuth2WeComSsoProvider(config))),
-                metrics());
+                metrics(),
+                new ApiConfig(),
+                mock(LoginApi.class));
         MockHttpServletRequest authorize = new MockHttpServletRequest(
                 "GET", "/sso/authorize");
         authorize.addParameter(
@@ -86,7 +95,9 @@ class SsoServerImplTest {
         config.getWechat().setAppSecret("wx-test-secret");
         SsoServerImpl verifier = new SsoServerImpl(
                 new SsoProviderRegistry(config, List.of(new OAuth2WeChatSsoProvider(config))),
-                metrics());
+                metrics(),
+                new ApiConfig(),
+                mock(LoginApi.class));
         MockHttpServletRequest authorize = new MockHttpServletRequest(
                 "GET", "/sso/authorize");
         authorize.addParameter(
@@ -116,7 +127,9 @@ class SsoServerImplTest {
                         "https://platform.example.com/success"));
         SsoServerImpl verifier = new SsoServerImpl(
                 new SsoProviderRegistry(config, List.of(provider)),
-                metrics());
+                metrics(),
+                new ApiConfig(),
+                mock(LoginApi.class));
 
         MockHttpServletRequest callback = new MockHttpServletRequest(
                 "GET", "/sso/login");
@@ -133,13 +146,69 @@ class SsoServerImplTest {
     }
 
     @Test
-    void passwordLoginIsNotPartOfSsoFlow() {
+    void passwordLoginReturnsPlatformUser() throws Exception {
         SsoConfig config = config();
         SsoProviderRegistry registry = new SsoProviderRegistry(
                 config, List.of(new OidcMicrosoftSsoProvider(config)));
-        SsoServerImpl verifier = new SsoServerImpl(registry, metrics());
+        ApiConfig apiConfig = new ApiConfig();
+        apiConfig.setUrl("http://127.0.0.1:8107");
+        LoginApi loginApi = mock(LoginApi.class);
+        LoginApiResponse response = new LoginApiResponse();
+        response.setUsername("alice@example.com");
+        response.setUserCname("Alice");
+        LoginServerUserInfo credentials = new LoginServerUserInfo();
+        credentials.setUsername("alice@example.com");
+        credentials.setPassword("secret");
+        when(loginApi.postApi(
+                eq(credentials),
+                eq("default"),
+                eq(true),
+                eq("http://127.0.0.1:8107")))
+                .thenReturn(response);
+        SsoServerImpl verifier = new SsoServerImpl(
+                registry, metrics(), apiConfig, loginApi);
 
-        assertThat(verifier.checkPassword(new LoginServerUserInfo(), "default")).isNull();
+        CheckPasswordResult result = verifier.checkPassword(credentials, "default");
+
+        assertThat(result.getUsername()).isEqualTo("alice@example.com");
+        assertThat(result.getUserCname()).isEqualTo("Alice");
+        assertThat(result.getErrorMessage()).isNull();
+    }
+
+    @Test
+    void passwordLoginReturnsNullWhenPlatformRejectsCredentials() throws Exception {
+        SsoConfig config = config();
+        SsoProviderRegistry registry = new SsoProviderRegistry(
+                config, List.of(new OidcMicrosoftSsoProvider(config)));
+        LoginApi loginApi = mock(LoginApi.class);
+        LoginServerUserInfo credentials = new LoginServerUserInfo();
+        credentials.setUsername("alice@example.com");
+        credentials.setPassword("wrong-password");
+        when(loginApi.postApi(any(), any(), eq(true), any())).thenReturn(null);
+        SsoServerImpl verifier = new SsoServerImpl(
+                registry, metrics(), new ApiConfig(), loginApi);
+
+        assertThat(verifier.checkPassword(credentials, "default")).isNull();
+    }
+
+    @Test
+    void passwordLoginReturnsErrorMessageWhenPlatformCheckFails() throws Exception {
+        SsoConfig config = config();
+        SsoProviderRegistry registry = new SsoProviderRegistry(
+                config, List.of(new OidcMicrosoftSsoProvider(config)));
+        LoginApi loginApi = mock(LoginApi.class);
+        doThrow(new LoginApiException("platform unavailable"))
+                .when(loginApi)
+                .postApi(any(), any(), eq(true), any());
+        LoginServerUserInfo credentials = new LoginServerUserInfo();
+        credentials.setUsername("alice@example.com");
+        credentials.setPassword("secret");
+        SsoServerImpl verifier = new SsoServerImpl(
+                registry, metrics(), new ApiConfig(), loginApi);
+
+        CheckPasswordResult result = verifier.checkPassword(credentials, "default");
+
+        assertThat(result.getErrorMessage()).isEqualTo("校验用户时出现服务端异常!");
     }
 
     private static SsoConfig config() {

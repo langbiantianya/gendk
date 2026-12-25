@@ -1,9 +1,13 @@
 package com.sensorsdata.analytics.sso.service;
 
+import com.sensorsdata.analytics.sso.api.LoginApi;
+import com.sensorsdata.analytics.sso.api.LoginApiException;
+import com.sensorsdata.analytics.sso.api.LoginApiResponse;
 import com.sensorsdata.analytics.sso.api.sso.OAuthTokenResponse;
 import com.sensorsdata.analytics.sso.api.sso.SsoUserProfile;
 import com.sensorsdata.analytics.sso.api.sso.SsoProvider;
 import com.sensorsdata.analytics.sso.api.sso.SsoProviderRegistry;
+import com.sensorsdata.analytics.sso.config.ApiConfig;
 import com.sensorsdata.analytics.sso.metrics.SsoBizMetrics;
 import com.sensorsdata.analytics.sso.model.CheckPasswordResult;
 import com.sensorsdata.analytics.sso.model.CheckTokenResult;
@@ -28,12 +32,18 @@ import org.springframework.web.util.UriComponentsBuilder;
 public class SsoServerImpl implements SsoVerifier {
     private final SsoProviderRegistry providerRegistry;
     private final SsoBizMetrics bizMetrics;
+    private final ApiConfig apiConfig;
+    private final LoginApi loginApi;
 
     public SsoServerImpl(
             SsoProviderRegistry providerRegistry,
-            SsoBizMetrics bizMetrics) {
+            SsoBizMetrics bizMetrics,
+            ApiConfig apiConfig,
+            LoginApi loginApi) {
         this.providerRegistry = providerRegistry;
         this.bizMetrics = bizMetrics;
+        this.apiConfig = apiConfig;
+        this.loginApi = loginApi;
     }
 
     @Override
@@ -102,10 +112,45 @@ public class SsoServerImpl implements SsoVerifier {
 
     @Override
     public CheckPasswordResult checkPassword(LoginServerUserInfo userInfo, String project) {
-        log.info("SSO_PASSWORD_CHECK_SKIPPED project={}, username={}",
+        log.info("SSO_PASSWORD_CHECK_START project={}, username={}",
                 project, SsoLogUtils.maskUsername(
                         userInfo == null ? null : userInfo.getUsername()));
-        return null;
+        if (userInfo == null
+                || StringUtils.isBlank(userInfo.getUsername())
+                || StringUtils.isBlank(userInfo.getPassword())) {
+            log.info("SSO_PASSWORD_CHECK_FAILED project={}, reason=missing_credentials",
+                    project);
+            return null;
+        }
+        LoginApiResponse response;
+        try {
+            response = loginApi.postApi(
+                    userInfo,
+                    project,
+                    apiConfig.isGlobal(),
+                    apiConfig.getUrl());
+        } catch (LoginApiException e) {
+            log.error("SSO_PASSWORD_CHECK_API_FAILED project={}, username={}",
+                    project,
+                    SsoLogUtils.maskUsername(userInfo.getUsername()),
+                    e);
+            CheckPasswordResult result = new CheckPasswordResult();
+            result.setErrorMessage("校验用户时出现服务端异常!");
+            return result;
+        }
+        if (response == null || StringUtils.isBlank(response.getUsername())) {
+            log.info("SSO_PASSWORD_CHECK_FAILED project={}, username={}",
+                    project,
+                    SsoLogUtils.maskUsername(userInfo.getUsername()));
+            return null;
+        }
+        CheckPasswordResult result = new CheckPasswordResult();
+        result.setUsername(response.getUsername());
+        result.setUserCname(response.getUserCname());
+        log.info("SSO_PASSWORD_CHECK_SUCCESS project={}, username={}",
+                project,
+                SsoLogUtils.maskUsername(result.getUsername()));
+        return result;
     }
 
     private CheckTokenResult authorizationRedirect(

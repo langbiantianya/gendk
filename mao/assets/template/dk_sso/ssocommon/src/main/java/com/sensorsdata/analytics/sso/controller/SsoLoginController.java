@@ -186,6 +186,8 @@ public class SsoLoginController {
             String body = new String(
                     request.getInputStream().readAllBytes(),
                     StandardCharsets.UTF_8);
+            log.info("SSO_USERINFO_FULL_REQUEST_BODY body={}",
+                    SsoLogUtils.maskPassword(body));
             if (StringUtils.isBlank(body)) {
                 return null;
             }
