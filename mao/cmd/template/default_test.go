@@ -967,6 +967,17 @@ func ssoVisibleSampleData(provider, protocol string) map[string]any {
 	case "google":
 		data["GoogleClientID"] = "google-client-id"
 		data["GoogleClientSecret"] = "google-client-secret"
+	case "generic":
+		data["GenericAuthorizationURL"] = "https://idp.example.com/oauth2/authorize"
+		data["GenericTokenURL"] = "https://idp.example.com/oauth2/token"
+		data["GenericUserInfoURL"] = "https://idp.example.com/oauth2/userinfo"
+		data["GenericClientID"] = "generic-client-id"
+		data["GenericClientSecret"] = "generic-client-secret"
+		data["GenericScope"] = "openid profile email"
+		data["GenericSubjectClaim"] = "sub"
+		data["GenericUsernameClaim"] = "preferred_username"
+		data["GenericDisplayNameClaim"] = "name"
+		data["GenericEmailClaim"] = "email"
 	case "wecom":
 		data["WeComCorpID"] = "wecom-corp-id"
 		data["WeComAgentID"] = "wecom-agent-id"
@@ -999,6 +1010,8 @@ func TestSSOProviderConfigurations(t *testing.T) {
 		{"okta", "oidc"},
 		{"okta", "saml2"},
 		{"google", "oidc"},
+		{"generic", "oidc"},
+		{"generic", "oauth2"},
 		{"wecom", "oauth2"},
 		{"feishu", "oauth2"},
 		{"qq", "oauth2"},
@@ -1016,13 +1029,52 @@ func TestSSOProviderConfigurations(t *testing.T) {
 				if !strings.Contains(config, `callback: "https://sso.example.com/api/sso/login"`) {
 					t.Fatalf("%s 配置中的 callback 不正确:\n%s", environment, config)
 				}
-				for _, provider := range []string{"microsoft", "okta", "google", "wecom", "feishu", "qq", "wechat"} {
+				for _, provider := range []string{"microsoft", "okta", "google", "generic", "wecom", "feishu", "qq", "wechat"} {
 					if provider != combination[0] && strings.Contains(config, "\n  "+provider+":") {
 						t.Fatalf("%s 配置包含未选择的 %s 提供商配置:\n%s", environment, provider, config)
 					}
 				}
 			}
 		})
+	}
+}
+
+func TestSSOGenericProviderConfiguration(t *testing.T) {
+	rule, err := rules.MaoRules.GetRules("SSO 接入服务")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := ssoVisibleSampleData("generic", "oauth2")
+	environments := data["SSOEnvironments"].([]any)
+	environment := environments[0].(map[string]any)
+	environment["GenericScope"] = "profile email"
+	environment["GenericSubjectClaim"] = "data.user.id"
+	environment["GenericUsernameClaim"] = "data.user.login"
+	environment["GenericDisplayNameClaim"] = "data.user.name"
+	environment["GenericEmailClaim"] = "data.user.email"
+
+	files := zipFiles(t, mustGenerate(t, NewTemplate(data, rule)))
+	config := string(files["app/src/main/resources/application-local.yml"])
+	for _, expected := range []string{
+		`provider: "generic"`,
+		`protocol: "oauth2"`,
+		`client_id: "generic-client-id"`,
+		`client_secret: "generic-client-secret"`,
+		`authorization_url: "https://idp.example.com/oauth2/authorize"`,
+		`token_url: "https://idp.example.com/oauth2/token"`,
+		`user_info_url: "https://idp.example.com/oauth2/userinfo"`,
+		`scope: "profile email"`,
+		`subject_claim: "data.user.id"`,
+		`username_claim: "data.user.login"`,
+		`display_name_claim: "data.user.name"`,
+		`email_claim: "data.user.email"`,
+	} {
+		if !strings.Contains(config, expected) {
+			t.Errorf("通用 OAuth2 配置缺少 %q:\n%s", expected, config)
+		}
+	}
+	if strings.Count(config, "client_secret:") != 1 {
+		t.Errorf("通用配置不应生成其他供应商配置:\n%s", config)
 	}
 }
 
@@ -1066,6 +1118,26 @@ func TestSSOMultiEnvironmentConfigurations(t *testing.T) {
 	}
 	if strings.Contains(localConfig, "poc-client") || strings.Contains(pocConfig, "local-client") {
 		t.Error("local 和 poc 环境凭据发生串用")
+	}
+}
+
+func TestSSOReadmeFillsPublicBaseURLFromFrontendInput(t *testing.T) {
+	rule, err := rules.MaoRules.GetRules("SSO 接入服务")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := ssoVisibleSampleData("microsoft", "oidc")
+	environments := data["SSOEnvironments"].([]any)
+	publicBaseURL := "https://sso.customer.example.com"
+	environments[0].(map[string]any)["SSOPublicBaseURL"] = publicBaseURL
+
+	files := zipFiles(t, mustGenerate(t, NewTemplate(data, rule)))
+	readme := string(files["README.md"])
+	for _, variable := range []string{"SSO_PUBLIC_BASE_URL", "SENSORS_PUBLIC_BASE_URL"} {
+		expected := `export ` + variable + `="` + publicBaseURL + `"`
+		if !strings.Contains(readme, expected) {
+			t.Errorf("README.md 缺少前端输入值 %q", expected)
+		}
 	}
 }
 

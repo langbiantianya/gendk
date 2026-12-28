@@ -9,6 +9,7 @@ public enum SsoIdentityProvider {
     WECOM,
     FEISHU,
     GOOGLE,
+    GENERIC,
     QQ,
     WECHAT
 }

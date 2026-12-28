@@ -1,24 +1,27 @@
 # SSO 接入与部署
 
 本项目是神策平台的 SSO 适配服务，统一支持 Microsoft Entra ID、Okta、Google、
-企业微信、飞书、QQ 和微信开放平台。
+企业微信、飞书、QQ 和微信开放平台，也支持通过通用模式接入任意标准 OIDC/OAuth2
+身份提供商。
 身份提供商认证完成后，由 `ssocommon` 的 `LoginService` 完成神策账号校验、项目权限判断
 和最终登录跳转。
 
 ## 快速导航
 
-| 接入需求               | 身份提供商         | 协议            | 配置文档                                                     |
-| ---------------------- | ------------------ | --------------- | ------------------------------------------------------------ |
-| OIDC 登录              | Microsoft Entra ID | `oidc`          | [Microsoft OIDC 接入文档](docs/Microsoft-OIDC-接入文档.md)   |
-| OIDC 登录              | Okta               | `oidc`          | [Okta OIDC 接入文档](docs/Okta-OIDC-接入文档.md)             |
-| Google 账号登录        | Google             | `oidc`          | [Google OIDC 接入文档](docs/Google-OIDC-接入文档.md)         |
-| Microsoft 企业应用登录 | Microsoft Entra ID | `saml2`         | [Microsoft SAML2 接入文档](docs/Microsoft-SAML2-接入文档.md) |
-| Okta 企业应用登录      | Okta               | `saml2`         | [Okta SAML2 接入文档](docs/Okta-SAML2-接入文档.md)           |
-| 网页或扫码登录         | 企业微信           | `oauth2`        | [企业微信接入文档](docs/WeCom-OAuth2-接口文档.md)            |
-| 企业成员登录           | 飞书               | `oauth2`        | [飞书接入文档](docs/Feishu-OAuth2-接口文档.md)               |
-| QQ 互联登录            | QQ                 | `oauth2`        | [QQ 接入文档](docs/QQ-OAuth2-接口文档.md)                    |
-| 微信扫码登录           | 微信开放平台       | `oauth2`        | [微信接入文档](docs/WeChat-OAuth2-接口文档.md)               |
-| 部署、平台配置与排障   | 全部               | OAuth2 兼容接口 | [部署](#deploy) / [常见问题](#troubleshooting)               |
+| 接入需求               | 身份提供商         | 协议            | 配置文档                                                            |
+| ---------------------- | ------------------ | --------------- | ------------------------------------------------------------------- |
+| OIDC 登录              | Microsoft Entra ID | `oidc`          | [Microsoft OIDC 接入文档](docs/Microsoft-OIDC-接入文档.md)          |
+| OIDC 登录              | Okta               | `oidc`          | [Okta OIDC 接入文档](docs/Okta-OIDC-接入文档.md)                    |
+| Google 账号登录        | Google             | `oidc`          | [Google OIDC 接入文档](docs/Google-OIDC-接入文档.md)                |
+| 任意标准 OIDC 登录     | 通用模式           | `oidc`          | [通用 OIDC / OAuth2 接入文档](docs/Generic-OIDC-OAuth2-接入文档.md) |
+| 任意标准 OAuth2 登录   | 通用模式           | `oauth2`        | [通用 OIDC / OAuth2 接入文档](docs/Generic-OIDC-OAuth2-接入文档.md) |
+| Microsoft 企业应用登录 | Microsoft Entra ID | `saml2`         | [Microsoft SAML2 接入文档](docs/Microsoft-SAML2-接入文档.md)        |
+| Okta 企业应用登录      | Okta               | `saml2`         | [Okta SAML2 接入文档](docs/Okta-SAML2-接入文档.md)                  |
+| 网页或扫码登录         | 企业微信           | `oauth2`        | [企业微信接入文档](docs/WeCom-OAuth2-接口文档.md)                   |
+| 企业成员登录           | 飞书               | `oauth2`        | [飞书接入文档](docs/Feishu-OAuth2-接口文档.md)                      |
+| QQ 互联登录            | QQ                 | `oauth2`        | [QQ 接入文档](docs/QQ-OAuth2-接口文档.md)                           |
+| 微信扫码登录           | 微信开放平台       | `oauth2`        | [微信接入文档](docs/WeChat-OAuth2-接口文档.md)                      |
+| 部署、平台配置与排障   | 全部               | OAuth2 兼容接口 | [部署](#deploy) / [常见问题](#troubleshooting)                      |
 
 ## 选择接入模式
 
@@ -27,6 +30,8 @@
 | Microsoft 365 / Entra ID OIDC 应用 | `provider: microsoft` + `protocol: oidc`  |
 | Okta OIDC 应用                     | `provider: okta` + `protocol: oidc`       |
 | Google Workspace / Google 账号     | `provider: google` + `protocol: oidc`     |
+| 其他标准 OIDC 身份提供商           | `provider: generic` + `protocol: oidc`    |
+| 其他标准 OAuth2 身份提供商         | `provider: generic` + `protocol: oauth2`  |
 | Microsoft 客户要求 SAML2           | `provider: microsoft` + `protocol: saml2` |
 | Okta 客户要求 SAML2                | `provider: okta` + `protocol: saml2`      |
 | 企业微信成员登录                   | `provider: wecom` + `protocol: oauth2`    |
@@ -112,11 +117,11 @@ sso:
 部署时 `dingkai/*/bin/run.sh` 根据 `config.yaml` 的 `hosts.host_name` 识别环境键，
 并通过 `--spring.profiles.active` 加载同名 `application-<环境名>.yml`。
 
-| 配置           | 用途                                                                                         |
-| -------------- | -------------------------------------------------------------------------------------------- |
-| `sso.provider` | `microsoft`、`okta`、`google`、`wecom`、`feishu`、`qq` 或 `wechat`                           |
-| `sso.protocol` | Microsoft/Okta/Google 使用 `oidc`；企业微信/飞书/QQ/微信使用 `oauth2`；SAML 应用使用 `saml2` |
-| `sso.callback` | IdP 回调当前服务的 ACS/Redirect URL                                                          |
+| 配置           | 用途                                                                                                                       |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `sso.provider` | `microsoft`、`okta`、`google`、`wecom`、`feishu`、`qq`、`wechat` 或 `generic`                                              |
+| `sso.protocol` | Microsoft/Okta/Google 使用 `oidc`；企业微信/飞书/QQ/微信使用 `oauth2`；通用模式支持 `oidc`/`oauth2`；SAML 应用使用 `saml2` |
+| `sso.callback` | IdP 回调当前服务的 ACS/Redirect URL                                                                                        |
 
 ## 监控
 
@@ -170,9 +175,9 @@ dingkai install -p {{.ProjectName}} -m sso -f {{.ProjectName}}.tar --default --d
 安装完成后，在同一终端执行以下命令。地址和兼容凭据需要按当前环境替换。
 
 ```bash
-export SSO_PUBLIC_BASE_URL="https://sso.example.com"
+export SSO_PUBLIC_BASE_URL="{{ (index .SSOEnvironments 0).SSOPublicBaseURL }}"
 export SSO_INTERNAL_BASE_URL="http://127.0.0.1:8107"
-export SENSORS_PUBLIC_BASE_URL="https://sensors.example.com"
+export SENSORS_PUBLIC_BASE_URL="{{ (index .SSOEnvironments 0).SSOPublicBaseURL }}"
 
 # export SENSORS_OAUTH_CLIENT_ID="sensorsdata-sso"
 # export SENSORS_OAUTH_CLIENT_SECRET="<随机字符串>"
@@ -246,6 +251,7 @@ aradmin restart -m web -p sbp
 - Microsoft OIDC：[Microsoft OIDC 接入文档](docs/Microsoft-OIDC-接入文档.md)
 - Okta OIDC：[Okta OIDC 接入文档](docs/Okta-OIDC-接入文档.md)
 - Google OIDC：[Google OIDC 接入文档](docs/Google-OIDC-接入文档.md)
+- 通用 OIDC / OAuth2：[通用 OIDC / OAuth2 接入文档](docs/Generic-OIDC-OAuth2-接入文档.md)
 - Microsoft SAML2：[Microsoft SAML2 接入文档](docs/Microsoft-SAML2-接入文档.md)
 - Okta SAML2：[Okta SAML2 接入文档](docs/Okta-SAML2-接入文档.md)
 - 企业微信：[企业微信接入文档](docs/WeCom-OAuth2-接口文档.md)
