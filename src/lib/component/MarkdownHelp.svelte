@@ -6,10 +6,11 @@
 	 * @type {{
 	 *   doc: import('$lib/markdown.js').MarkdownDocument,
 	 *   resolveLink?: (href: string) => import('$lib/markdown.js').MarkdownDocument | undefined,
-	 *   resolveDocumentKey?: (key: string) => import('$lib/markdown.js').MarkdownDocument | undefined
+	 *   resolveDocumentKey?: (key: string) => import('$lib/markdown.js').MarkdownDocument | undefined,
+	 *   panelWidth?: number
 	 * }}
 	 */
-	let { doc, resolveLink, resolveDocumentKey } = $props();
+	let { doc, resolveLink, resolveDocumentKey, panelWidth = 46 * 16 } = $props();
 
 	const helpId = $props.id();
 	const CLOSE_DELAY = 180;
@@ -68,7 +69,7 @@
 		const rect = trigger.getBoundingClientRect();
 		const edgeGap = 16;
 		const anchorGap = 8;
-		const width = Math.min(46 * 16, window.innerWidth - edgeGap * 2);
+		const width = Math.min(panelWidth, window.innerWidth - edgeGap * 2);
 		const left = Math.min(
 			Math.max(rect.right - width, edgeGap),
 			window.innerWidth - width - edgeGap
