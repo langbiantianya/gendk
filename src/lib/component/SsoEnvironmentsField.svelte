@@ -12,6 +12,7 @@
 		{ label: 'Microsoft Entra ID', value: 'microsoft' },
 		{ label: 'Okta', value: 'okta' },
 		{ label: 'Google', value: 'google' },
+		{ label: '通用 OIDC / OAuth2', value: 'generic' },
 		{ label: '企业微信', value: 'wecom' },
 		{ label: '飞书', value: 'feishu' },
 		{ label: 'QQ', value: 'qq' },
@@ -31,6 +32,9 @@
 	function protocolsFor(provider) {
 		if (provider === 'microsoft' || provider === 'okta') {
 			return ['oidc', 'saml2'];
+		}
+		if (provider === 'generic') {
+			return ['oidc', 'oauth2'];
 		}
 		if (provider === 'google') {
 			return ['oidc'];
@@ -58,6 +62,16 @@
 			oktaSAMLIDPEntityID: '',
 			googleClientID: '',
 			googleClientSecret: '',
+			genericAuthorizationURL: '',
+			genericTokenURL: '',
+			genericUserInfoURL: '',
+			genericClientID: '',
+			genericClientSecret: '',
+			genericScope: '',
+			genericSubjectClaim: 'sub',
+			genericUsernameClaim: 'preferred_username',
+			genericDisplayNameClaim: 'name',
+			genericEmailClaim: 'email',
 			wecomCorpID: '',
 			wecomAgentID: '',
 			wecomCorpSecret: '',
@@ -324,6 +338,105 @@
 							required
 						/>
 					</label>
+				{:else if environment.provider === 'generic'}
+					<div class="grid gap-4 rounded-lg bg-base-200/60 p-3">
+						<span class="text-xs opacity-70">
+							填写 IdP 提供的标准协议端点，不绑定具体供应商。回调地址为上方 SSO 公网地址拼接
+							/api/sso/login。
+						</span>
+						<label class="block">
+							<span class="mb-2 block text-sm font-semibold">Authorization URL</span>
+							<input
+								class="input validator w-full"
+								type="url"
+								bind:value={environment.genericAuthorizationURL}
+								required
+								placeholder="https://idp.example.com/oauth2/authorize"
+							/>
+						</label>
+						<label class="block">
+							<span class="mb-2 block text-sm font-semibold">Token URL</span>
+							<input
+								class="input validator w-full"
+								type="url"
+								bind:value={environment.genericTokenURL}
+								required
+								placeholder="https://idp.example.com/oauth2/token"
+							/>
+						</label>
+						<label class="block">
+							<span class="mb-2 block text-sm font-semibold">UserInfo URL</span>
+							<input
+								class="input validator w-full"
+								type="url"
+								bind:value={environment.genericUserInfoURL}
+								required
+								placeholder="https://idp.example.com/oauth2/userinfo"
+							/>
+						</label>
+						<div class="grid gap-4 sm:grid-cols-2">
+							<label class="block">
+								<span class="mb-2 block text-sm font-semibold">Client ID</span>
+								<input class="input w-full" bind:value={environment.genericClientID} required />
+							</label>
+							<label class="block">
+								<span class="mb-2 block text-sm font-semibold">Client Secret</span>
+								<input
+									class="input w-full"
+									type="password"
+									bind:value={environment.genericClientSecret}
+									required
+								/>
+							</label>
+						</div>
+						<label class="block">
+							<span class="mb-2 block text-sm font-semibold">Scope</span>
+							<input
+								class="input w-full"
+								bind:value={environment.genericScope}
+								placeholder={environment.protocol === 'oidc'
+									? '留空时使用 openid profile email'
+									: '留空时不发送 scope'}
+							/>
+						</label>
+						<div class="grid gap-4 sm:grid-cols-2">
+							<label class="block">
+								<span class="mb-2 block text-sm font-semibold">用户唯一标识 Claim</span>
+								<input
+									class="input w-full"
+									bind:value={environment.genericSubjectClaim}
+									placeholder="sub"
+								/>
+							</label>
+							<label class="block">
+								<span class="mb-2 block text-sm font-semibold">用户名 Claim</span>
+								<input
+									class="input w-full"
+									bind:value={environment.genericUsernameClaim}
+									placeholder="preferred_username"
+								/>
+							</label>
+							<label class="block">
+								<span class="mb-2 block text-sm font-semibold">显示名称 Claim</span>
+								<input
+									class="input w-full"
+									bind:value={environment.genericDisplayNameClaim}
+									placeholder="name"
+								/>
+							</label>
+							<label class="block">
+								<span class="mb-2 block text-sm font-semibold">邮箱 Claim</span>
+								<input
+									class="input w-full"
+									bind:value={environment.genericEmailClaim}
+									placeholder="email"
+								/>
+							</label>
+						</div>
+						<span class="text-xs opacity-70">
+							Claim 支持点号访问嵌套字段，例如 data.user.login。
+						</span>
+					</div>
 				{:else if environment.provider === 'wecom'}
 					<label class="block">
 						<span class="mb-2 block text-sm font-semibold">企业微信 Corp ID</span>

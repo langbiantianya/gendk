@@ -24,6 +24,7 @@ public class SsoConfig {
     private WeCom wecom = new WeCom();
     private Feishu feishu = new Feishu();
     private Google google = new Google();
+    private Generic generic = new Generic();
     private Qq qq = new Qq();
     private WeChat wechat = new WeChat();
 
@@ -148,6 +149,21 @@ public class SsoConfig {
                     oidc.getUserInfoUrl(),
                     "https://openidconnect.googleapis.com/v1/userinfo");
         }
+    }
+
+    @Data
+    public static class Generic {
+        private String clientId;
+        @ToString.Exclude
+        private String clientSecret;
+        private String authorizationUrl;
+        private String tokenUrl;
+        private String userInfoUrl;
+        private String scope;
+        private String subjectClaim = "sub";
+        private String usernameClaim = "preferred_username";
+        private String displayNameClaim = "name";
+        private String emailClaim = "email";
     }
 
     @Data

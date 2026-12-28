@@ -306,6 +306,37 @@ const cases = [
 		})
 	},
 	{
+		name: 'sso-generic-oidc',
+		ruleFileName: 'dk_sso',
+		kind: 'gradle',
+		jdkVersion: '17',
+		values: ssoValues('sso-generic-oidc', 'generic', 'oidc', {
+			GenericAuthorizationURL: 'https://idp.example.com/oauth2/authorize',
+			GenericTokenURL: 'https://idp.example.com/oauth2/token',
+			GenericUserInfoURL: 'https://idp.example.com/oauth2/userinfo',
+			GenericClientID: 'generic-oidc-client',
+			GenericClientSecret: 'generic-oidc-secret'
+		})
+	},
+	{
+		name: 'sso-generic-oauth2',
+		ruleFileName: 'dk_sso',
+		kind: 'gradle',
+		jdkVersion: '17',
+		values: ssoValues('sso-generic-oauth2', 'generic', 'oauth2', {
+			GenericAuthorizationURL: 'https://idp.example.com/oauth2/authorize',
+			GenericTokenURL: 'https://idp.example.com/oauth2/token',
+			GenericUserInfoURL: 'https://idp.example.com/api/userinfo',
+			GenericClientID: 'generic-oauth2-client',
+			GenericClientSecret: 'generic-oauth2-secret',
+			GenericScope: 'profile email',
+			GenericSubjectClaim: 'data.user.id',
+			GenericUsernameClaim: 'data.user.login',
+			GenericDisplayNameClaim: 'data.user.name',
+			GenericEmailClaim: 'data.user.email'
+		})
+	},
+	{
 		name: 'sso-wecom-web',
 		ruleFileName: 'dk_sso',
 		kind: 'gradle',

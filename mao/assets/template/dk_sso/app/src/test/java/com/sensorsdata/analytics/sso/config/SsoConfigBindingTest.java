@@ -43,6 +43,16 @@ class SsoConfigBindingTest {
                         "https://accounts.feishu.cn/open-apis/authen/v1/authorize")
                 .withProperty("sso.google.oidc.client_id", "google-client")
                 .withProperty("sso.google.oidc.client_secret", "google-secret")
+                .withProperty("sso.generic.client_id", "generic-client")
+                .withProperty("sso.generic.client_secret", "generic-secret")
+                .withProperty("sso.generic.authorization_url", "https://idp.example.com/authorize")
+                .withProperty("sso.generic.token_url", "https://idp.example.com/token")
+                .withProperty("sso.generic.user_info_url", "https://idp.example.com/userinfo")
+                .withProperty("sso.generic.scope", "profile email")
+                .withProperty("sso.generic.subject_claim", "data.user.id")
+                .withProperty("sso.generic.username_claim", "data.user.login")
+                .withProperty("sso.generic.display_name_claim", "data.user.name")
+                .withProperty("sso.generic.email_claim", "data.user.email")
                 .withProperty("sso.qq.app_id", "qq-test-app")
                 .withProperty("sso.qq.app_key", "qq-test-key")
                 .withProperty("sso.qq.oauth.username_attribute", "nickname")
@@ -97,6 +107,18 @@ class SsoConfigBindingTest {
                 .isEqualTo("https://oauth2.googleapis.com/token");
         assertThat(config.getGoogle().resolveUserInfoUrl())
                 .isEqualTo("https://openidconnect.googleapis.com/v1/userinfo");
+        assertThat(config.getGeneric().getClientId()).isEqualTo("generic-client");
+        assertThat(config.getGeneric().getClientSecret()).isEqualTo("generic-secret");
+        assertThat(config.getGeneric().getAuthorizationUrl())
+                .isEqualTo("https://idp.example.com/authorize");
+        assertThat(config.getGeneric().getTokenUrl()).isEqualTo("https://idp.example.com/token");
+        assertThat(config.getGeneric().getUserInfoUrl())
+                .isEqualTo("https://idp.example.com/userinfo");
+        assertThat(config.getGeneric().getScope()).isEqualTo("profile email");
+        assertThat(config.getGeneric().getSubjectClaim()).isEqualTo("data.user.id");
+        assertThat(config.getGeneric().getUsernameClaim()).isEqualTo("data.user.login");
+        assertThat(config.getGeneric().getDisplayNameClaim()).isEqualTo("data.user.name");
+        assertThat(config.getGeneric().getEmailClaim()).isEqualTo("data.user.email");
         assertThat(config.getQq().getAppId()).isEqualTo("qq-test-app");
         assertThat(config.getQq().getAppKey()).isEqualTo("qq-test-key");
         assertThat(config.getQq().getOauth().getUsernameAttribute())
@@ -106,6 +128,7 @@ class SsoConfigBindingTest {
         assertThat(config.getWechat().getOauth().getUsernameAttribute())
                 .isEqualTo("unionid");
         assertThat(config.toString())
-                .doesNotContain("google-secret", "qq-test-key", "wx-test-secret");
+                .doesNotContain(
+                        "google-secret", "generic-secret", "qq-test-key", "wx-test-secret");
     }
 }

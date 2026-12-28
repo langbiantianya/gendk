@@ -5,8 +5,10 @@ import com.sensorsdata.analytics.sso.utils.JsonUtil;
 import java.io.IOException;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import java.util.Map;
 import lombok.experimental.UtilityClass;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +16,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
+import tools.jackson.databind.JsonNode;
 
 /**
  * 标准 OIDC 提供商共享的 HTTP 接口。
@@ -46,7 +49,9 @@ public class OidcApi {
         body.add("grant_type", request.getGrantType());
         body.add("redirect_uri", request.getRedirectUri());
         body.add("code", request.getCode());
-        body.add("scope", request.getScope());
+        if (StringUtils.isNotBlank(request.getScope())) {
+            body.add("scope", request.getScope());
+        }
 
         log.info("SSO_OIDC_TOKEN_REQUEST endpoint={}",
                 SsoLogUtils.safeUri(tokenUrl));
@@ -67,6 +72,36 @@ public class OidcApi {
     }
 
     public OidcUserInfoResp userInfo(String userInfoUrl, String accessToken) {
+        String body = requestUserInfo(userInfoUrl, accessToken);
+        try {
+            return JsonUtil.fromBean(body, OidcUserInfoResp.class);
+        } catch (IOException e) {
+            throw new IllegalArgumentException(
+                    "OIDC userinfo response is not valid JSON", e);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> userInfoClaims(String userInfoUrl, String accessToken) {
+        String body = requestUserInfo(userInfoUrl, accessToken);
+        try {
+            JsonNode node = JsonUtil.toJsonNode(body);
+            if (node == null || !node.isObject()) {
+                throw new IllegalArgumentException(
+                        "OAuth2 userinfo response must be a JSON object");
+            }
+            Map<String, Object> claims = (Map<String, Object>) JsonUtil.fromBean(node, Map.class);
+            if (claims == null) {
+                throw new IllegalArgumentException("OAuth2 userinfo response is empty");
+            }
+            return claims;
+        } catch (IOException e) {
+            throw new IllegalArgumentException(
+                    "OAuth2 userinfo response is not valid JSON", e);
+        }
+    }
+
+    private String requestUserInfo(String userInfoUrl, String accessToken) {
         log.info("SSO_OIDC_USERINFO_REQUEST endpoint={}",
                 SsoLogUtils.safeUri(userInfoUrl));
         try {
@@ -77,12 +112,7 @@ public class OidcApi {
                     .toEntity(String.class);
             log.info("SSO_OIDC_USERINFO_RESPONSE status={}, body={}",
                     response.getStatusCode(), response.getBody());
-            try {
-                return JsonUtil.fromBean(response.getBody(), OidcUserInfoResp.class);
-            } catch (IOException e) {
-                throw new IllegalArgumentException(
-                        "OIDC userinfo response is not valid JSON", e);
-            }
+            return response.getBody();
         } catch (RuntimeException e) {
             log.error("SSO_OIDC_USERINFO_REQUEST_FAILED endpoint={}",
                     SsoLogUtils.safeUri(userInfoUrl), e);

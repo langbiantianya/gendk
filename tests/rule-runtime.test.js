@@ -169,6 +169,50 @@ test('SSO 规则拒绝重复的任意环境名称', () => {
 	assert.match(result.error, /SSO 环境名称 LOCAL 重复/);
 });
 
+test('SSO 规则支持不绑定供应商的通用 OIDC/OAuth2 配置', () => {
+	const values = runProcess('dk_sso', {
+		SSOEnvironments: JSON.stringify([
+			{
+				name: 'oidc',
+				provider: 'generic',
+				protocol: 'oidc',
+				publicBaseURL: 'https://sso.example.com',
+				genericAuthorizationURL: 'https://idp.example.com/authorize',
+				genericTokenURL: 'https://idp.example.com/token',
+				genericUserInfoURL: 'https://idp.example.com/userinfo',
+				genericClientID: 'oidc-client',
+				genericClientSecret: 'oidc-secret'
+			},
+			{
+				name: 'oauth2',
+				provider: 'generic',
+				protocol: 'oauth2',
+				publicBaseURL: 'https://sso.example.com',
+				genericAuthorizationURL: 'https://idp.example.com/authorize',
+				genericTokenURL: 'https://idp.example.com/token',
+				genericUserInfoURL: 'https://idp.example.com/userinfo',
+				genericClientID: 'oauth2-client',
+				genericClientSecret: 'oauth2-secret',
+				genericScope: 'profile email',
+				genericSubjectClaim: 'data.user.id',
+				genericUsernameClaim: 'data.user.login',
+				genericDisplayNameClaim: 'data.user.name',
+				genericEmailClaim: 'data.user.email'
+			}
+		])
+	});
+	assert.equal(values.SSOEnvironments[0].Provider, 'generic');
+	assert.equal(values.SSOEnvironments[0].Protocol, 'oidc');
+	assert.equal(values.SSOEnvironments[0].GenericScope, 'openid profile email');
+	assert.equal(values.SSOEnvironments[0].GenericSubjectClaim, 'sub');
+	assert.equal(values.SSOEnvironments[0].GenericUsernameClaim, 'preferred_username');
+	assert.equal(values.SSOEnvironments[0].GenericDisplayNameClaim, 'name');
+	assert.equal(values.SSOEnvironments[0].GenericEmailClaim, 'email');
+	assert.equal(values.SSOEnvironments[1].Protocol, 'oauth2');
+	assert.equal(values.SSOEnvironments[1].GenericScope, 'profile email');
+	assert.equal(values.SSOEnvironments[1].GenericUsernameClaim, 'data.user.login');
+});
+
 test('Gradle 依赖由 Go 渲染 Hook 在 build.gradle.kts 原位置生成', () => {
 	const content = 'dependencies {\n    // __GENDK_GRADLE_DEPENDENCIES__\n}';
 	const values = {

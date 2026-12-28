@@ -73,6 +73,18 @@ sso:
       authorization_url: "https://accounts.google.com/o/oauth2/v2/auth"
       token_url: "https://oauth2.googleapis.com/token"
       user_info_url: "https://openidconnect.googleapis.com/v1/userinfo"
+{{ else if eq .Env.Provider "generic" }}
+  generic:
+    client_id: {{ printf "%q" .Env.GenericClientID }}
+    client_secret: {{ printf "%q" .Env.GenericClientSecret }}
+    authorization_url: {{ printf "%q" .Env.GenericAuthorizationURL }}
+    token_url: {{ printf "%q" .Env.GenericTokenURL }}
+    user_info_url: {{ printf "%q" .Env.GenericUserInfoURL }}
+    scope: {{ printf "%q" .Env.GenericScope }}
+    subject_claim: {{ printf "%q" .Env.GenericSubjectClaim }}
+    username_claim: {{ printf "%q" .Env.GenericUsernameClaim }}
+    display_name_claim: {{ printf "%q" .Env.GenericDisplayNameClaim }}
+    email_claim: {{ printf "%q" .Env.GenericEmailClaim }}
 {{ else if eq .Env.Provider "wecom" }}
   wecom:
     corp_id: {{ printf "%q" .Env.WeComCorpID }}

@@ -42,6 +42,7 @@
 			microsoft: ['oidc', 'saml2'],
 			okta: ['oidc', 'saml2'],
 			google: ['oidc'],
+			generic: ['oidc', 'oauth2'],
 			wecom: ['oauth2'],
 			feishu: ['oauth2'],
 			qq: ['oauth2'],
@@ -80,6 +81,13 @@
 			google: [
 				['googleClientID', 'Google Client ID'],
 				['googleClientSecret', 'Google Client Secret']
+			],
+			generic: [
+				['genericAuthorizationURL', '通用授权地址'],
+				['genericTokenURL', '通用 Token 地址'],
+				['genericUserInfoURL', '通用 UserInfo 地址'],
+				['genericClientID', '通用 Client ID'],
+				['genericClientSecret', '通用 Client Secret']
 			],
 			wecom: [
 				['wecomCorpID', '企业微信 Corp ID'],
@@ -139,6 +147,19 @@
 			MicrosoftSAMLIDPEntityID: fieldText(environment.microsoftSAMLIDPEntityID),
 			GoogleClientID: fieldText(environment.googleClientID),
 			GoogleClientSecret: fieldText(environment.googleClientSecret),
+			GenericAuthorizationURL: fieldText(environment.genericAuthorizationURL).trim(),
+			GenericTokenURL: fieldText(environment.genericTokenURL).trim(),
+			GenericUserInfoURL: fieldText(environment.genericUserInfoURL).trim(),
+			GenericClientID: fieldText(environment.genericClientID).trim(),
+			GenericClientSecret: fieldText(environment.genericClientSecret),
+			GenericScope: coalesce(
+				environment.genericScope,
+				protocol === 'oidc' ? 'openid profile email' : ''
+			).trim(),
+			GenericSubjectClaim: coalesce(environment.genericSubjectClaim, 'sub').trim(),
+			GenericUsernameClaim: coalesce(environment.genericUsernameClaim, 'preferred_username').trim(),
+			GenericDisplayNameClaim: coalesce(environment.genericDisplayNameClaim, 'name').trim(),
+			GenericEmailClaim: coalesce(environment.genericEmailClaim, 'email').trim(),
 			WeComCorpID: fieldText(environment.wecomCorpID),
 			WeComAgentID: fieldText(environment.wecomAgentID),
 			WeComCorpSecret: fieldText(environment.wecomCorpSecret),
