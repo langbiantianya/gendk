@@ -30,6 +30,136 @@ const PROVIDER_DEFAULT_PROTOCOL = {
 	wechat: 'oauth2'
 };
 
+const SSO_ITEM_CONTROLS = {
+	name: {
+		label: '环境名称',
+		control: 'text',
+		required: true,
+		tips: '仅允许字母、数字、下划线、中划线和点，例如 local、poc、prod'
+	},
+	provider: {
+		label: 'IdP 提供商',
+		control: 'select',
+		required: true,
+		options: [
+			{ value: 'microsoft', label: 'Microsoft Entra ID' },
+			{ value: 'okta', label: 'Okta' },
+			{ value: 'google', label: 'Google' },
+			{ value: 'generic', label: '通用 OIDC / OAuth2' },
+			{ value: 'wecom', label: '企业微信' },
+			{ value: 'feishu', label: '飞书' },
+			{ value: 'qq', label: 'QQ' },
+			{ value: 'wechat', label: '微信开放平台' }
+		]
+	},
+	protocol: {
+		label: '接入方式',
+		control: 'select',
+		required: true,
+		optionsByProvider: {
+			microsoft: [
+				{ value: 'oidc', label: 'OIDC' },
+				{ value: 'saml2', label: 'SAML 2.0' }
+			],
+			okta: [
+				{ value: 'oidc', label: 'OIDC' },
+				{ value: 'saml2', label: 'SAML 2.0' }
+			],
+			google: [{ value: 'oidc', label: 'OIDC' }],
+			generic: [
+				{ value: 'oidc', label: 'OIDC' },
+				{ value: 'oauth2', label: 'OAuth 2.0' }
+			],
+			wecom: [{ value: 'oauth2', label: 'OAuth 2.0' }],
+			feishu: [{ value: 'oauth2', label: 'OAuth 2.0' }],
+			qq: [{ value: 'oauth2', label: 'OAuth 2.0' }],
+			wechat: [{ value: 'oauth2', label: 'OAuth 2.0' }]
+		}
+	},
+	publicBaseURL: {
+		label: 'SSO 服务公网地址',
+		control: 'text',
+		required: true,
+		tips: '浏览器可访问的 SSO 地址，例如 https://sso.example.com'
+	},
+	sendMetrics: {
+		label: '上报 Prometheus 指标',
+		control: 'select',
+		required: false,
+		default: 'false',
+		options: [
+			{ value: 'false', label: '否' },
+			{ value: 'true', label: '是' }
+		]
+	},
+	wecomAuthorizationMode: {
+		label: '企业微信授权模式',
+		control: 'select',
+		required: true,
+		default: 'web',
+		options: [
+			{ value: 'web', label: '网页授权' },
+			{ value: 'qr', label: '桌面扫码' }
+		]
+	},
+	feishuUsernameAttribute: {
+		label: '飞书用户名映射字段',
+		control: 'select',
+		required: true,
+		default: 'user_id',
+		options: [
+			{ value: 'user_id', label: 'User ID' },
+			{ value: 'enterprise_email', label: '企业邮箱' },
+			{ value: 'email', label: '个人邮箱' },
+			{ value: 'employee_no', label: '工号' },
+			{ value: 'open_id', label: 'Open ID' },
+			{ value: 'union_id', label: 'Union ID' },
+			{ value: 'mobile', label: '手机号' },
+			{ value: 'name', label: '姓名' },
+			{ value: 'en_name', label: '英文名' }
+		]
+	},
+	qqUsernameAttribute: {
+		label: 'QQ 用户名映射字段',
+		control: 'select',
+		required: true,
+		default: 'openid',
+		options: [
+			{ value: 'openid', label: 'OpenID' },
+			{ value: 'nickname', label: '昵称' }
+		]
+	},
+	wechatUsernameAttribute: {
+		label: '微信用户名映射字段',
+		control: 'select',
+		required: true,
+		default: 'openid',
+		options: [
+			{ value: 'openid', label: 'OpenID' },
+			{ value: 'unionid', label: 'UnionID' },
+			{ value: 'nickname', label: '昵称' }
+		]
+	}
+};
+
+const CONTROL_NAMES = {
+	text: '文本输入',
+	password: '密码输入',
+	textarea: '多行文本',
+	file: '文件',
+	select: '下拉单选框',
+	checkbox: '复选框',
+	'sso-environments': 'SSO 环境配置'
+};
+
+const GROUP_DESCRIPTIONS = {
+	定开web: '生成业务 Web 服务工程，可选 Go Gin 或 Java Spring Boot 2、3、4。',
+	定开webhook: '生成基于 Spring Boot 3 或 4 的通用 Webhook 接收与处理服务。',
+	分群推送: '生成分群推送服务或分群推送插件。',
+	数据上报: '生成基于 Spring Boot 2 的数据上报服务。',
+	sso: '生成 SSO 接入服务或 Nginx Cookie 登录跳转配置。'
+};
+
 function createSsoEnvironment(index) {
 	return {
 		name: index === 0 ? 'local' : `env${index + 1}`,
@@ -147,7 +277,29 @@ function normalizeSsoEnvironments(environments) {
 	});
 }
 
-async function buildRequest(rule, input) {
+function optionDetails(options) {
+	return [...options]
+		.sort((left, right) => Number(Boolean(right.default)) - Number(Boolean(left.default)))
+		.map((option) => ({
+			value: option.value,
+			label: option.label,
+			default: Boolean(option.default)
+		}));
+}
+
+function createQuestion(component, details) {
+	return {
+		key: component.key,
+		label: component.label,
+		control: component.type,
+		required: true,
+		prompt: `请填写“${component.label}”`,
+		tips: component.tips || undefined,
+		...details
+	};
+}
+
+async function evaluateInput(rule, input, { allowMissing = false, includeChoices = false } = {}) {
 	if (!input || typeof input !== 'object' || Array.isArray(input)) {
 		throw new Error('values JSON 必须是一个对象');
 	}
@@ -162,14 +314,18 @@ async function buildRequest(rule, input) {
 
 	const values = {};
 	const requestData = {};
+	const questions = [];
+	const controls = [];
+	const ignoredFields = [];
 	for (const component of components) {
 		const key = component.key;
 		const raw = input[key];
 		const supplied = Object.hasOwn(input, key);
+		const required = Boolean(component.validate?.required);
 
 		if (!conditionsMatch(component.when, values)) {
 			if (supplied) {
-				throw new Error(`字段 ${key} 在当前选择下不可用`);
+				ignoredFields.push(key);
 			}
 			continue;
 		}
@@ -180,8 +336,17 @@ async function buildRequest(rule, input) {
 			component.type === 'textarea'
 		) {
 			const value = scalarText(raw, key);
-			if (component.validate?.required && value.trim() === '') {
-				throw new Error(`缺少必填字段 ${key}（${component.label}）`);
+			if (required && value.trim() === '') {
+				if (!allowMissing) {
+					throw new Error(`缺少必填字段 ${key}（${component.label}）`);
+				}
+				questions.push(
+					createQuestion(component, {
+						prompt: `请填写“${component.label}”`,
+						placeholder: component.tips || undefined,
+						validator: component.validate?.validatorExpr ?? undefined
+					})
+				);
 			}
 			const validator = component.validate?.validatorExpr;
 			if (
@@ -201,10 +366,9 @@ async function buildRequest(rule, input) {
 			if (options.length === 0) {
 				throw new Error(`字段 ${key} 当前没有可用选项`);
 			}
-			const value =
-				raw === undefined || raw === null
-					? (options.find((option) => option.default)?.value ?? options[0].value)
-					: scalarText(raw, key);
+			const defaultOption = options.find((option) => option.default) ?? options[0];
+			const source = raw === undefined || raw === null ? 'default' : 'provided';
+			const value = source === 'default' ? defaultOption.value : scalarText(raw, key);
 			if (!options.some((option) => option.value === value)) {
 				throw new Error(
 					`字段 ${key} 的值无效，可选值：${options.map((option) => option.value).join('、')}`
@@ -212,19 +376,48 @@ async function buildRequest(rule, input) {
 			}
 			values[key] = value;
 			requestData[key] = { type: 'text', value };
+			if (includeChoices && source === 'default') {
+				questions.push(
+					createQuestion(component, {
+						prompt: `请选择“${component.label}”`,
+						required,
+						value,
+						defaultValue: defaultOption.value,
+						source: 'default',
+						options: optionDetails(options)
+					})
+				);
+			}
+			controls.push({
+				key,
+				label: component.label,
+				control: 'select',
+				required,
+				value,
+				defaultValue: defaultOption.value,
+				source,
+				tips: component.tips || undefined,
+				options: optionDetails(options)
+			});
 			continue;
 		}
 
 		if (component.type === 'checkbox') {
 			const options = availableOptions(component, values);
+			const defaultSelected = options
+				.filter((option) => option.default)
+				.map((option) => option.value);
 			let selected;
+			let source;
 			if (raw === undefined || raw === null) {
-				selected = options.filter((option) => option.default).map((option) => option.value);
+				selected = defaultSelected;
+				source = 'default';
 			} else {
 				if (!Array.isArray(raw)) {
 					throw new Error(`字段 ${key} 必须是选项值数组`);
 				}
 				selected = raw.map((value) => scalarText(value, key));
+				source = 'provided';
 			}
 			const allowed = new Set(options.map((option) => option.value));
 			const invalid = selected.filter((value) => !allowed.has(value));
@@ -234,18 +427,58 @@ async function buildRequest(rule, input) {
 			if (new Set(selected).size !== selected.length) {
 				throw new Error(`字段 ${key} 不能包含重复选项`);
 			}
-			if (component.validate?.required && selected.length === 0) {
-				throw new Error(`请至少选择一个 ${component.label}`);
+			if (includeChoices && source === 'default') {
+				questions.push(
+					createQuestion(component, {
+						prompt: `请选择“${component.label}”（可多选）${required ? '' : '，可以不选'}`,
+						required,
+						value: selected,
+						defaultValue: defaultSelected,
+						allowEmpty: !required,
+						options: optionDetails(options)
+					})
+				);
+			} else if (required && selected.length === 0) {
+				if (!allowMissing) {
+					throw new Error(`请至少选择一个 ${component.label}`);
+				}
+				questions.push(
+					createQuestion(component, {
+						prompt: `请选择“${component.label}”（可多选）`,
+						required,
+						value: selected,
+						defaultValue: defaultSelected,
+						options: optionDetails(options)
+					})
+				);
 			}
 			values[key] = selected;
 			requestData[key] = { type: 'text', value: selected };
+			controls.push({
+				key,
+				label: component.label,
+				control: 'checkbox',
+				required,
+				value: selected,
+				defaultValue: defaultSelected,
+				source,
+				tips: component.tips || undefined,
+				options: optionDetails(options)
+			});
 			continue;
 		}
 
 		if (component.type === 'file') {
 			if (raw === undefined || raw === null || raw === '') {
-				if (component.validate?.required) {
-					throw new Error(`缺少必填文件字段 ${key}（${component.label}）`);
+				if (required) {
+					if (!allowMissing) {
+						throw new Error(`缺少必填文件字段 ${key}（${component.label}）`);
+					}
+					questions.push(
+						createQuestion(component, {
+							prompt: `请提供文件：${component.label}`
+						})
+					);
 				}
 				continue;
 			}
@@ -267,8 +500,17 @@ async function buildRequest(rule, input) {
 
 		if (component.type === 'sso-environments') {
 			if (raw === undefined || raw === null || raw === '') {
-				if (component.validate?.required) {
-					throw new Error(`缺少必填字段 ${key}（${component.label}）`);
+				if (required) {
+					if (!allowMissing) {
+						throw new Error(`缺少必填字段 ${key}（${component.label}）`);
+					}
+					questions.push(
+						createQuestion(component, {
+							prompt: `请提供“${component.label}”，可直接填写，或提供配置文件和相关文档`,
+							reference: 'references/sso-environments.md',
+							itemControls: SSO_ITEM_CONTROLS
+						})
+					);
 				}
 				continue;
 			}
@@ -292,7 +534,16 @@ async function buildRequest(rule, input) {
 		throw new Error(`字段 ${key} 使用了不支持的组件类型 ${component.type}`);
 	}
 
-	return { name: rule.name, data: requestData };
+	return {
+		request: { name: rule.name, data: requestData },
+		questions,
+		controls,
+		ignoredFields
+	};
+}
+
+async function buildRequest(rule, input) {
+	return (await evaluateInput(rule, input)).request;
 }
 
 let genZipPromise;
@@ -431,6 +682,74 @@ function formatDescribe(rule) {
 	return `${lines.join('\n')}\n`;
 }
 
+function formatForm(form) {
+	const lines = [
+		`模板：${form.template.name} (${form.template.fileName})`,
+		`参考文档：${form.references.template}`,
+		form.ready ? '状态：必填字段已齐全，可以生成' : `状态：还需补充 ${form.questions.length} 项`
+	];
+	if (form.questions.length > 0) {
+		lines.push('', '需要补充：');
+		for (const question of form.questions) {
+			lines.push(
+				`- ${question.label} (${question.key})：${CONTROL_NAMES[question.control] ?? question.control}`
+			);
+			if (question.tips) {
+				lines.push(`  提示：${question.tips}`);
+			}
+			if (question.reference) {
+				lines.push(`  说明文档：${question.reference}`);
+			}
+			for (const option of question.options ?? []) {
+				lines.push(`  - ${option.label} (${option.value})${option.default ? ' [默认]' : ''}`);
+			}
+		}
+	}
+	if (form.controls.length > 0) {
+		lines.push('', '选择控件（默认值已应用）：');
+		for (const control of form.controls) {
+			lines.push(
+				`- ${control.label} (${control.key})：${CONTROL_NAMES[control.control] ?? control.control}，当前值 ${JSON.stringify(control.value)}（${control.source === 'default' ? '默认' : '已提供'}）`
+			);
+			lines.push(
+				`  选项：${control.options
+					.map((option) => `${option.label} (${option.value})${option.default ? ' [默认]' : ''}`)
+					.join('；')}`
+			);
+		}
+	}
+	if (form.ignoredFields.length > 0) {
+		lines.push('', `已忽略当前条件下不可用的字段：${form.ignoredFields.join('、')}`);
+	}
+	return `${lines.join('\n')}\n`;
+}
+
+function formatNext(response) {
+	if (response.done) {
+		return `模板：${response.template.name} (${response.template.fileName})\n状态：所有步骤已完成，可以生成项目\n`;
+	}
+	const { step } = response;
+	const lines = [
+		`模板：${response.template.name} (${response.template.fileName})`,
+		`当前步骤：${step.label} (${step.key})`,
+		`交互方式：${CONTROL_NAMES[step.control] ?? step.control}`,
+		`问题：${step.prompt}`
+	];
+	if (step.tips) {
+		lines.push(`提示：${step.tips}`);
+	}
+	if (step.options?.length) {
+		lines.push('可选项：');
+		for (const option of step.options) {
+			lines.push(`- ${option.label} (${option.value})${option.default ? ' [默认]' : ''}`);
+		}
+	}
+	if (step.reference) {
+		lines.push(`参考文档：${step.reference}`);
+	}
+	return `${lines.join('\n')}\n`;
+}
+
 function formatList(rules) {
 	const lines = [];
 	let currentGroup = '';
@@ -443,6 +762,51 @@ function formatList(rules) {
 			lines.push(`分组：${currentGroup}`);
 		}
 		lines.push(`- ${rule.fileName}：${rule.name}`);
+	}
+	return `${lines.join('\n')}\n`;
+}
+
+function publicTemplate(rule) {
+	return {
+		fileName: rule.fileName,
+		name: rule.name,
+		reference: `references/templates/${rule.fileName}/README.md`
+	};
+}
+
+function summarizeGroups(rules) {
+	const groups = [];
+	for (const rule of rules) {
+		let group = groups.find((item) => item.name === rule.group);
+		if (!group) {
+			group = {
+				name: rule.group,
+				description: GROUP_DESCRIPTIONS[rule.group] ?? '',
+				templateCount: 0,
+				templates: []
+			};
+			groups.push(group);
+		}
+		group.templates.push(publicTemplate(rule));
+		group.templateCount = group.templates.length;
+	}
+	return groups;
+}
+
+function findGroup(groups, query) {
+	const normalized = String(query).toLowerCase();
+	const group = groups.find((item) => item.name.toLowerCase() === normalized);
+	if (!group) {
+		throw new Error(`未找到分组 ${query}，可选分组：${groups.map((item) => item.name).join('、')}`);
+	}
+	return group;
+}
+
+function formatGroups(groups) {
+	const lines = [`可选分组（共 ${groups.length} 个）：`];
+	for (const [index, group] of groups.entries()) {
+		const description = group.description ? `：${group.description}` : '';
+		lines.push(`${index + 1}. ${group.name}（${group.templateCount} 个模板）${description}`);
 	}
 	return `${lines.join('\n')}\n`;
 }
@@ -474,10 +838,15 @@ function parseArgs(args) {
 function printUsage() {
 	process.stdout.write(
 		`用法：\n` +
-			`  node scripts/generate.mjs list [--json]\n` +
+			`  node scripts/generate.mjs groups [--json]\n` +
+			`  node scripts/generate.mjs list [--group <分组>] [--json]\n` +
 			`  node scripts/generate.mjs describe <模板> [--json]\n` +
+			`  node scripts/generate.mjs next <模板> [--values <values.json|->] [--json]\n` +
+			`  node scripts/generate.mjs form <模板> [--values <values.json|->] [--json]\n` +
 			`  node scripts/generate.mjs generate <模板> --values <values.json|-> [--output <file.zip|目录>] [--json]\n\n` +
 			`模板可以是规则文件名（如 dk_go_web）或显示名称（如 "go gin"）。\n` +
+			`next 每次只返回当前一个步骤；下拉框和复选框步骤会携带当前值、默认值及全部可选项。\n` +
+			`form 返回整份表单状态，适合检查字段，不用于逐步骤收集。\n` +
 			`values.json 使用字段 key 映射原始值；文件字段填写本地路径，SSOEnvironments 使用环境对象数组。\n`
 	);
 }
@@ -524,26 +893,45 @@ async function run() {
 		return;
 	}
 
+	if (command === 'groups') {
+		const groups = summarizeGroups(await loadRules()).map(
+			({ name, description, templateCount }) => ({ name, description, templateCount })
+		);
+		process.stdout.write(
+			options.json ? `${JSON.stringify({ groups }, null, 2)}\n` : `${formatGroups(groups)}\n`
+		);
+		return;
+	}
+
 	if (command === 'list') {
 		const rules = await loadRules();
-		if (options.json) {
-			const groups = [];
-			for (const rule of rules) {
-				let group = groups.find((item) => item.name === rule.group);
-				if (!group) {
-					group = { name: rule.group, templates: [] };
-					groups.push(group);
-				}
-				group.templates.push({
-					fileName: rule.fileName,
-					name: rule.name,
-					reference: `references/templates/${rule.fileName}/README.md`
-				});
+		const groups = summarizeGroups(rules);
+		if (Object.hasOwn(options, 'group')) {
+			const group = findGroup(groups, options.group);
+			const groupRules = rules.filter((rule) => rule.group === group.name);
+			if (options.json) {
+				process.stdout.write(
+					`${JSON.stringify(
+						{
+							group: {
+								name: group.name,
+								description: group.description,
+								templateCount: group.templateCount
+							},
+							templates: group.templates
+						},
+						null,
+						2
+					)}\n`
+				);
+			} else {
+				process.stdout.write(formatList(groupRules));
 			}
-			process.stdout.write(`${JSON.stringify({ groups }, null, 2)}\n`);
-		} else {
-			process.stdout.write(formatList(rules));
+			return;
 		}
+		process.stdout.write(
+			options.json ? `${JSON.stringify({ groups }, null, 2)}\n` : formatList(rules)
+		);
 		return;
 	}
 
@@ -554,6 +942,52 @@ async function run() {
 		}
 		process.stdout.write(
 			options.json ? `${JSON.stringify(describeRule(rule), null, 2)}\n` : formatDescribe(rule)
+		);
+		return;
+	}
+
+	if (command === 'form') {
+		if (positional.length > (options.template ? 0 : 1)) {
+			throw new Error('form 一次只能查看一个模板');
+		}
+		const rule = findRule(await loadRules(), options.template ?? positional[0]);
+		const input = Object.hasOwn(options, 'values') ? await readValuesFile(options.values) : {};
+		const result = await evaluateInput(rule, input, { allowMissing: true });
+		const form = {
+			template: { fileName: rule.fileName, name: rule.name, group: rule.group },
+			ready: result.questions.length === 0,
+			questions: result.questions,
+			controls: result.controls,
+			ignoredFields: result.ignoredFields,
+			references: {
+				template: `references/templates/${rule.fileName}/README.md`,
+				sso: (rule.components ?? []).some((component) => component.type === 'sso-environments')
+					? 'references/sso-environments.md'
+					: undefined
+			}
+		};
+		process.stdout.write(options.json ? `${JSON.stringify(form, null, 2)}\n` : formatForm(form));
+		return;
+	}
+
+	if (command === 'next') {
+		if (positional.length > (options.template ? 0 : 1)) {
+			throw new Error('next 一次只能查看一个模板');
+		}
+		const rule = findRule(await loadRules(), options.template ?? positional[0]);
+		const input = Object.hasOwn(options, 'values') ? await readValuesFile(options.values) : {};
+		const result = await evaluateInput(rule, input, {
+			allowMissing: true,
+			includeChoices: true
+		});
+		const response = {
+			template: { fileName: rule.fileName, name: rule.name, group: rule.group },
+			done: result.questions.length === 0,
+			step: result.questions[0],
+			ignoredFields: result.ignoredFields
+		};
+		process.stdout.write(
+			options.json ? `${JSON.stringify(response, null, 2)}\n` : formatNext(response)
 		);
 		return;
 	}
