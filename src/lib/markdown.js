@@ -18,10 +18,20 @@ function escapeAttribute(value) {
 }
 
 /**
- * Render repository Markdown as HTML for the SSO help panel.
+ * @typedef {{
+ *   key: string,
+ *   title: string,
+ *   markdown: string,
+ *   label?: string
+ * }} MarkdownDocument
+ */
+
+/**
+ * Render repository Markdown as HTML for the document help panel.
  *
- * Raw HTML in the source is escaped. Links to known documents are returned as
- * in-panel anchors through `resolveLink`.
+ * Raw HTML in the source is escaped, while HTML comments and explicit anchor
+ * tags are converted to in-document navigation markers. Links to known
+ * documents are returned as in-panel anchors through `resolveLink`.
  *
  * @param {string} markdown
  * @param {{ resolveLink?: (href: string) => string | undefined, removeTitle?: boolean }} options
@@ -37,7 +47,14 @@ export function renderMarkdown(markdown, { resolveLink, removeTitle = false } = 
 
 		if (documentKey) {
 			const safeKey = escapeAttribute(documentKey);
-			return `<a href="#sso-doc-${safeKey}" data-sso-doc="${safeKey}">${label}</a>`;
+			return `<a href="#markdown-doc-${safeKey}" data-markdown-doc="${safeKey}">${label}</a>`;
+		}
+
+		if (href?.startsWith('#')) {
+			const anchor = href.slice(1);
+			if (/^[A-Za-z][\w:-]*$/.test(anchor)) {
+				return `<a href="#markdown-anchor-${anchor}" data-markdown-anchor="markdown-anchor-${anchor}">${label}</a>`;
+			}
 		}
 
 		if (href && /^(https?:|mailto:)/i.test(href)) {
@@ -49,6 +66,17 @@ export function renderMarkdown(markdown, { resolveLink, removeTitle = false } = 
 	};
 
 	renderer.html = function ({ text }) {
+		const trimmed = text.trim();
+		if (trimmed.startsWith('<!--') && trimmed.endsWith('-->')) {
+			return '';
+		}
+		const anchor = trimmed.match(/^<a\s+(?:id|name)=["']([A-Za-z][\w:-]*)["']\s*>$/i);
+		if (anchor) {
+			return `<span id="markdown-anchor-${anchor[1]}"></span>`;
+		}
+		if (/^<\/a>$/i.test(trimmed)) {
+			return '';
+		}
 		return escapeAttribute(text);
 	};
 

@@ -1,5 +1,3 @@
-import { renderMarkdown } from './markdown.js';
-
 const rawDocuments = /** @type {Record<string, string>} */ (
 	import.meta.glob('/mao/assets/template/dk_sso/docs/*.md', {
 		eager: true,
@@ -14,6 +12,7 @@ const rawDocuments = /** @type {Record<string, string>} */ (
  *   fileName: string,
  *   title: string,
  *   markdown: string,
+ *   label: string,
  *   routes: Array<[provider: string, protocol: string]>
  * }} SsoDocument
  */
@@ -86,7 +85,7 @@ for (const definition of documentDefinitions) {
 	const markdown = rawDocuments[`/mao/assets/template/dk_sso/docs/${definition.fileName}`] ?? '';
 	const title = markdown.match(/^#\s+(.+?)\s*$/m)?.[1] ?? definition.fileName.replace(/\.md$/i, '');
 	/** @type {SsoDocument} */
-	const item = { ...definition, title, markdown };
+	const item = { ...definition, title, markdown, label: '接入文档' };
 
 	documentsByKey.set(item.key, item);
 	documentsByFileName.set(item.fileName, item);
@@ -113,7 +112,7 @@ export function getSsoDocumentByKey(key) {
 /**
  * @param {string} href
  */
-function resolveDocumentLink(href) {
+export function resolveSsoDocumentLink(href) {
 	const path = href.split(/[?#]/, 1)[0] ?? '';
 	let fileName = path.split('/').pop() ?? '';
 	try {
@@ -121,15 +120,5 @@ function resolveDocumentLink(href) {
 	} catch {
 		// 保留原始文件名用于匹配
 	}
-	return documentsByFileName.get(fileName)?.key;
-}
-
-/**
- * @param {SsoDocument} document
- */
-export function renderSsoDocument(document) {
-	return renderMarkdown(document.markdown, {
-		resolveLink: resolveDocumentLink,
-		removeTitle: true
-	});
+	return documentsByFileName.get(fileName);
 }

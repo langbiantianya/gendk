@@ -1,9 +1,15 @@
 <script>
 	import { onDestroy } from 'svelte';
-	import { getSsoDocumentByKey, renderSsoDocument } from '$lib/ssoDocs.js';
+	import { renderMarkdown } from '$lib/markdown.js';
 
-	/** @type {{ ssoDocument: import('$lib/ssoDocs.js').SsoDocument }} */
-	let { ssoDocument } = $props();
+	/**
+	 * @type {{
+	 *   doc: import('$lib/markdown.js').MarkdownDocument,
+	 *   resolveLink?: (href: string) => import('$lib/markdown.js').MarkdownDocument | undefined,
+	 *   resolveDocumentKey?: (key: string) => import('$lib/markdown.js').MarkdownDocument | undefined
+	 * }}
+	 */
+	let { doc, resolveLink, resolveDocumentKey } = $props();
 
 	const helpId = $props.id();
 	const CLOSE_DELAY = 180;
@@ -28,14 +34,19 @@
 	let lastDocumentKey = '';
 	let displayedDocument = $derived.by(() => {
 		if (linkedDocumentKey) {
-			return getSsoDocumentByKey(linkedDocumentKey) ?? ssoDocument;
+			return resolveDocumentKey?.(linkedDocumentKey) ?? doc;
 		}
-		return ssoDocument;
+		return doc;
 	});
-	let renderedDocument = $derived(renderSsoDocument(displayedDocument));
+	let renderedDocument = $derived(
+		renderMarkdown(displayedDocument.markdown, {
+			resolveLink: (href) => resolveLink?.(href)?.key,
+			removeTitle: true
+		})
+	);
 
 	$effect(() => {
-		const nextKey = ssoDocument.key;
+		const nextKey = doc.key;
 		if (nextKey !== lastDocumentKey) {
 			lastDocumentKey = nextKey;
 			linkedDocumentKey = undefined;
@@ -182,12 +193,23 @@
 		if (!(event.target instanceof Element)) {
 			return;
 		}
-		const link = event.target.closest('[data-sso-doc]');
+		const anchorLink = event.target.closest('[data-markdown-anchor]');
+		if (anchorLink instanceof HTMLElement) {
+			const anchorId = anchorLink.dataset.markdownAnchor;
+			const target = anchorId ? documentBody?.querySelector(`#${anchorId}`) : null;
+			if (target) {
+				event.preventDefault();
+				target.scrollIntoView({ block: 'start' });
+			}
+			return;
+		}
+
+		const link = event.target.closest('[data-markdown-doc]');
 		if (!(link instanceof HTMLElement)) {
 			return;
 		}
-		const key = link.dataset.ssoDoc;
-		const nextDocument = key ? getSsoDocumentByKey(key) : undefined;
+		const key = link.dataset.markdownDoc;
+		const nextDocument = key ? resolveDocumentKey?.(key) : undefined;
 		if (!nextDocument) {
 			return;
 		}
@@ -213,7 +235,7 @@
 		bind:this={trigger}
 		type="button"
 		class="inline-flex h-5 w-5 cursor-help items-center justify-center rounded-full border border-base-content/30 bg-base-200/70 text-xs font-bold text-base-content/70 transition-colors hover:border-primary hover:bg-primary hover:text-primary-content focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-		aria-label={`查看 ${ssoDocument.title}`}
+		aria-label={`查看${doc.label ?? '文档'}：${doc.title}`}
 		aria-expanded={isOpen}
 		aria-controls={helpId}
 		aria-haspopup="dialog"
@@ -245,14 +267,14 @@
 			>
 				<div class="min-w-0">
 					<span class="block text-[0.6875rem] font-semibold tracking-wider opacity-60">
-						接入文档
+						{displayedDocument.label ?? '文档'}
 					</span>
 					<strong class="mt-0.5 block text-sm">{displayedDocument.title}</strong>
 				</div>
 				<button
 					type="button"
 					class="btn btn-ghost btn-square btn-xs shrink-0"
-					aria-label="关闭接入文档"
+					aria-label={`关闭${displayedDocument.label ?? '文档'}`}
 					onclick={() => closeHelp({ restoreFocus: true })}
 				>
 					✕
@@ -262,7 +284,7 @@
 			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 			<div
 				bind:this={documentBody}
-				class="sso-doc prose prose-sm max-w-none overflow-y-auto overscroll-contain px-4 py-3"
+				class="markdown-doc prose prose-sm max-w-none overflow-y-auto overscroll-contain px-4 py-3"
 				onclick={handleDocumentClick}
 			>
 				<!-- eslint-disable-next-line svelte/no-at-html-tags -- 仓库内静态 Markdown 经 marked 渲染，原始 HTML 已转义 -->
@@ -273,7 +295,7 @@
 </div>
 
 <style>
-	.sso-doc {
+	.markdown-doc {
 		--tw-prose-body: var(--color-base-content);
 		--tw-prose-headings: var(--color-base-content);
 		--tw-prose-lead: color-mix(in oklab, var(--color-base-content) 80%, transparent);
@@ -294,68 +316,68 @@
 		scrollbar-gutter: stable;
 	}
 
-	.sso-doc :global(h1),
-	.sso-doc :global(h2),
-	.sso-doc :global(h3),
-	.sso-doc :global(h4) {
+	.markdown-doc :global(h1),
+	.markdown-doc :global(h2),
+	.markdown-doc :global(h3),
+	.markdown-doc :global(h4) {
 		letter-spacing: -0.01em;
 	}
 
-	.sso-doc :global(a) {
+	.markdown-doc :global(a) {
 		text-underline-offset: 2px;
 	}
 
-	.sso-doc :global(:not(pre) > code) {
+	.markdown-doc :global(:not(pre) > code) {
 		border-radius: 0.3rem;
 		background: color-mix(in oklab, var(--color-base-content) 8%, transparent);
 		padding: 0.1rem 0.3rem;
 		font-weight: 500;
 	}
 
-	.sso-doc :global(:not(pre) > code::before),
-	.sso-doc :global(:not(pre) > code::after) {
+	.markdown-doc :global(:not(pre) > code::before),
+	.markdown-doc :global(:not(pre) > code::after) {
 		content: none;
 	}
 
-	.sso-doc :global(pre) {
+	.markdown-doc :global(pre) {
 		border: 1px solid var(--color-base-300);
 		border-radius: 0.5rem;
 		font-size: 0.75rem;
 		line-height: 1.55;
 	}
 
-	.sso-doc :global(blockquote) {
+	.markdown-doc :global(blockquote) {
 		border-radius: 0 0.4rem 0.4rem 0;
 		background: color-mix(in oklab, var(--color-base-content) 5%, transparent);
 		padding: 0.35rem 0.8rem;
 		font-style: normal;
 	}
 
-	.sso-doc :global(blockquote p::before),
-	.sso-doc :global(blockquote p::after) {
+	.markdown-doc :global(blockquote p::before),
+	.markdown-doc :global(blockquote p::after) {
 		content: none;
 	}
 
-	.sso-doc :global(.markdown-table-wrap) {
+	.markdown-doc :global(.markdown-table-wrap) {
 		overflow-x: auto;
 		margin: 0.9em 0;
 		border: 1px solid var(--color-base-300);
 		border-radius: 0.5rem;
 	}
 
-	.sso-doc :global(.markdown-table-wrap > table) {
+	.markdown-doc :global(.markdown-table-wrap > table) {
 		width: 100%;
 		margin: 0;
 		font-size: 0.8125rem;
 	}
 
-	.sso-doc :global(.markdown-table-wrap th),
-	.sso-doc :global(.markdown-table-wrap td) {
+	.markdown-doc :global(.markdown-table-wrap th),
+	.markdown-doc :global(.markdown-table-wrap td) {
 		padding: 0.45rem 0.65rem;
 		vertical-align: top;
 	}
 
-	.sso-doc :global(.markdown-table-wrap th) {
+	.markdown-doc :global(.markdown-table-wrap th) {
 		background: color-mix(in oklab, var(--color-base-content) 5%, transparent);
 	}
 </style>

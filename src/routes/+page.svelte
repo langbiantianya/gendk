@@ -4,10 +4,13 @@
 	import CheckboxField from '$lib/component/CheckboxField.svelte';
 	import FileInputField from '$lib/component/FileInputField.svelte';
 	import InputField from '$lib/component/InputField.svelte';
+	import MarkdownHelp from '$lib/component/MarkdownHelp.svelte';
 	import SelectField from '$lib/component/SelectField.svelte';
 	import SsoEnvironmentsField from '$lib/component/SsoEnvironmentsField.svelte';
 	import TextareaField from '$lib/component/TextareaField.svelte';
 	import { componentVisible, defaultFormValues, normalizeSelectValues } from '$lib/form';
+	import { getSsoDocumentByKey, resolveSsoDocumentLink } from '$lib/ssoDocs.js';
+	import { getTemplateDocument, getTemplateDocumentByKey } from '$lib/templateDocs.js';
 
 	/** @type {{ data: { rulesData?: any[] } }} */
 	let { data } = $props();
@@ -23,6 +26,7 @@
 	let selectedRule = $derived(
 		groupRules.find((item) => item.fileName === selectedRuleId) ?? groupRules[0]
 	);
+	let templateDocument = $derived(selectedRule ? getTemplateDocument(selectedRule) : undefined);
 	/** @type {any[]} */
 	let formComponents = $derived(selectedRule?.data.components ?? []);
 	/** @type {Record<string, any>} */
@@ -48,6 +52,11 @@
 	let wasmReady = $state(false);
 	let wasmError = $state('');
 	let generating = $state(false);
+
+	/** @param {string} key */
+	function resolveHelpDocumentKey(key) {
+		return getTemplateDocumentByKey(key) ?? getSsoDocumentByKey(key);
+	}
 
 	/**
 	 * @param {string} key
@@ -210,14 +219,23 @@
 				</select>
 			</label>
 
-			<label class="block">
-				<span class="mb-2 block text-sm font-semibold">选择模板</span>
-				<select class="select w-full" bind:value={selectedRuleId}>
+			<div class="block">
+				<div class="mb-2 flex items-center gap-1.5">
+					<label class="text-sm font-semibold" for="template-select">选择模板</label>
+					{#if templateDocument}
+						<MarkdownHelp
+							doc={templateDocument}
+							resolveLink={resolveSsoDocumentLink}
+							resolveDocumentKey={resolveHelpDocumentKey}
+						/>
+					{/if}
+				</div>
+				<select id="template-select" class="select w-full" bind:value={selectedRuleId}>
 					{#each groupRules as rule (rule.fileName)}
 						<option value={rule.fileName}>{rule.data.name}</option>
 					{/each}
 				</select>
-			</label>
+			</div>
 		</div>
 
 		{#if wasmError}

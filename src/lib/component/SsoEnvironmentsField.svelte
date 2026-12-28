@@ -1,6 +1,6 @@
 <script>
-	import SsoIntegrationHelp from './SsoIntegrationHelp.svelte';
-	import { getSsoDocument } from '$lib/ssoDocs.js';
+	import MarkdownHelp from './MarkdownHelp.svelte';
+	import { getSsoDocument, getSsoDocumentByKey, resolveSsoDocumentLink } from '$lib/ssoDocs.js';
 
 	/**
 	 * @type {{
@@ -217,7 +217,11 @@
 						<div class="mb-2 flex items-center gap-1.5">
 							<label class="text-sm font-semibold" for={`sso-protocol-${index}`}>接入方式</label>
 							{#if ssoDocument}
-								<SsoIntegrationHelp {ssoDocument} />
+								<MarkdownHelp
+									doc={ssoDocument}
+									resolveLink={resolveSsoDocumentLink}
+									resolveDocumentKey={getSsoDocumentByKey}
+								/>
 							{/if}
 						</div>
 						<select
