@@ -43,6 +43,7 @@
 		"vite": "^7.1.7"
 	},
 	"dependencies": {
-		"daisyui": "^5.3.7"
+		"daisyui": "^5.3.7",
+		"marked": "^18.4.4"
 	}
 }

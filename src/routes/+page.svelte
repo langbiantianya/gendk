@@ -4,10 +4,14 @@
 	import CheckboxField from '$lib/component/CheckboxField.svelte';
 	import FileInputField from '$lib/component/FileInputField.svelte';
 	import InputField from '$lib/component/InputField.svelte';
+	import MarkdownHelp from '$lib/component/MarkdownHelp.svelte';
 	import SelectField from '$lib/component/SelectField.svelte';
 	import SsoEnvironmentsField from '$lib/component/SsoEnvironmentsField.svelte';
 	import TextareaField from '$lib/component/TextareaField.svelte';
 	import { componentVisible, defaultFormValues, normalizeSelectValues } from '$lib/form';
+	import { getSsoDocumentByKey, resolveSsoDocumentLink } from '$lib/ssoDocs.js';
+	import { getTemplateDocument, getTemplateDocumentByKey } from '$lib/templateDocs.js';
+	import { getGroupDocument } from '$lib/templateGroups.js';
 
 	/** @type {{ data: { rulesData?: any[] } }} */
 	let { data } = $props();
@@ -20,9 +24,11 @@
 	let backgroundIndex = $state(0);
 
 	let groupRules = $derived(rulesData.filter((item) => item.data.group === selectedGroup));
+	let groupDocument = $derived(getGroupDocument(selectedGroup));
 	let selectedRule = $derived(
 		groupRules.find((item) => item.fileName === selectedRuleId) ?? groupRules[0]
 	);
+	let templateDocument = $derived(selectedRule ? getTemplateDocument(selectedRule) : undefined);
 	/** @type {any[]} */
 	let formComponents = $derived(selectedRule?.data.components ?? []);
 	/** @type {Record<string, any>} */
@@ -48,6 +54,11 @@
 	let wasmReady = $state(false);
 	let wasmError = $state('');
 	let generating = $state(false);
+
+	/** @param {string} key */
+	function resolveHelpDocumentKey(key) {
+		return getTemplateDocumentByKey(key) ?? getSsoDocumentByKey(key);
+	}
 
 	/**
 	 * @param {string} key
@@ -201,23 +212,37 @@
 		<h1 class="mb-6 text-2xl font-bold sm:text-3xl">application initializr</h1>
 
 		<div class="mb-6 grid gap-4">
-			<label class="block">
-				<span class="mb-2 block text-sm font-semibold">选择分组</span>
-				<select class="select w-full" bind:value={selectedGroup}>
+			<div class="block">
+				<div class="mb-2 flex items-center gap-1.5">
+					<label class="text-sm font-semibold" for="group-select">选择分组</label>
+					{#if groupDocument}
+						<MarkdownHelp doc={groupDocument} panelWidth={22 * 16} />
+					{/if}
+				</div>
+				<select id="group-select" class="select w-full" bind:value={selectedGroup}>
 					{#each groups as group (group)}
 						<option value={group}>{group}</option>
 					{/each}
 				</select>
-			</label>
+			</div>
 
-			<label class="block">
-				<span class="mb-2 block text-sm font-semibold">选择模板</span>
-				<select class="select w-full" bind:value={selectedRuleId}>
+			<div class="block">
+				<div class="mb-2 flex items-center gap-1.5">
+					<label class="text-sm font-semibold" for="template-select">选择模板</label>
+					{#if templateDocument}
+						<MarkdownHelp
+							doc={templateDocument}
+							resolveLink={resolveSsoDocumentLink}
+							resolveDocumentKey={resolveHelpDocumentKey}
+						/>
+					{/if}
+				</div>
+				<select id="template-select" class="select w-full" bind:value={selectedRuleId}>
 					{#each groupRules as rule (rule.fileName)}
 						<option value={rule.fileName}>{rule.data.name}</option>
 					{/each}
 				</select>
-			</label>
+			</div>
 		</div>
 
 		{#if wasmError}

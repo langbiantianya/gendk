@@ -60,29 +60,40 @@ sso:
 
 ## 3. 配置字段
 
-| 字段                         | 必填 | 说明                                                                     |
-| ---------------------------- | ---- | ------------------------------------------------------------------------ |
-| `generic.client_id`          | 是   | IdP 分配的客户端 ID                                                      |
-| `generic.client_secret`      | 是   | 客户端密钥，只写入当前环境的配置文件                                     |
-| `generic.authorization_url`  | 是   | 浏览器跳转的授权端点                                                     |
-| `generic.token_url`          | 是   | 使用授权码兑换 Token 的端点                                              |
-| `generic.user_info_url`      | 是   | 使用 Bearer access token 读取用户信息的端点                              |
-| `generic.scope`              | 否   | OIDC 留空时默认 `openid profile email`；OAuth2 留空时不发送 `scope` 参数 |
-| `generic.subject_claim`      | 否   | 用户唯一标识字段，默认 `sub`                                             |
-| `generic.username_claim`     | 否   | 神策平台账号字段，默认 `preferred_username`                              |
-| `generic.display_name_claim` | 否   | 用户显示名字段，默认 `name`                                              |
-| `generic.email_claim`        | 否   | 邮箱字段，默认 `email`                                                   |
+| 字段                         | 必填 | 说明                                                                                                               |
+| ---------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------ |
+| `generic.client_id`          | 是   | IdP 分配的客户端 ID                                                                                                |
+| `generic.client_secret`      | 是   | 客户端密钥，只写入当前环境的配置文件                                                                               |
+| `generic.authorization_url`  | 是   | 浏览器跳转的授权端点                                                                                               |
+| `generic.token_url`          | 是   | 使用授权码兑换 Token 的端点                                                                                        |
+| `generic.user_info_url`      | 是   | 使用 Bearer access token 读取用户信息的端点                                                                        |
+| `generic.scope`              | 否   | OIDC 留空时默认 `openid profile email`；OAuth2 留空时不发送 `scope` 参数                                           |
+| `generic.subject_claim`      | 否   | IdP UserInfo JSON 中的用户唯一标识字段路径；映射为内部 `sub`，不用于匹配神策登录账号。默认 `sub`                   |
+| `generic.username_claim`     | 否   | IdP UserInfo JSON 中的字段路径；读取值映射为神策登录用户名 `username`，用于匹配神策账号。默认 `preferred_username` |
+| `generic.display_name_claim` | 否   | IdP UserInfo JSON 中的显示名称字段路径；映射为神策用户姓名 `user_cname`。默认 `name`                               |
+| `generic.email_claim`        | 否   | IdP UserInfo JSON 中的邮箱字段路径；映射为神策用户邮箱 `email`。默认 `email`                                       |
+
+以上四个 Claim 配置的都是 **IdP UserInfo 响应中的字段路径**，不是神策平台字段名。它们
+的读取来源和映射结果如下：
+
+| 配置项                       | 从 IdP UserInfo 读取                | 映射结果                                          | 是否用于神策登录 |
+| ---------------------------- | ----------------------------------- | ------------------------------------------------- | ---------------- |
+| `generic.subject_claim`      | 用户唯一标识，默认 `sub`            | 内部用户标识 `sub`                                | 否               |
+| `generic.username_claim`     | 登录账号，默认 `preferred_username` | 神策登录用户名 `username` 和 `preferred_username` | 是               |
+| `generic.display_name_claim` | 用户显示名，默认 `name`             | 神策用户姓名 `user_cname`                         | 否               |
+| `generic.email_claim`        | 用户邮箱，默认 `email`              | 神策用户邮箱 `email`                              | 否               |
+
+`subject_claim` 只用于标识 IdP 用户；需要转换为神策登录用户名的是 `username_claim`。
+使用 OAuth2 接入时，请根据 IdP UserInfo 的实际响应设置 `username_claim`，确保该字段的值
+对应神策平台中已存在或允许自动创建的账号。
 
 Claim 支持点号访问嵌套字段，例如 `data.user.login`。未命中配置的 Claim 时，服务会依次
-尝试常见字段：
+尝试 IdP UserInfo 中的常见字段：
 
-- 用户唯一标识：`sub`、`id`、`user_id`、`uid`
-- 用户名：`preferred_username`、`username`、`login`、`email`、用户唯一标识
-- 显示名：`name`、`display_name`、`displayName`、`nickname`、用户名
-- 邮箱：`email`、`mail`
-
-用户名最终不能为空。使用 OAuth2 接入时，请根据 UserInfo 实际响应设置
-`username_claim`，确保该字段对应神策平台中已存在或允许自动创建的账号。
+- 用户唯一标识（内部 `sub`）：`sub`、`id`、`user_id`、`uid`
+- 登录用户名（神策 `username`）：`preferred_username`、`username`、`login`、`email`、用户唯一标识
+- 显示名（神策 `user_cname`）：`name`、`display_name`、`displayName`、`nickname`、登录用户名
+- 邮箱（神策 `email`）：`email`、`mail`
 
 ## 4. 协议流程
 
