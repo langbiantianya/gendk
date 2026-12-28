@@ -399,38 +399,60 @@
 									: '留空时不发送 scope'}
 							/>
 						</label>
+						<div class="rounded-md bg-base-100/70 p-3 text-xs leading-5">
+							<p class="font-semibold">UserInfo Claim 映射</p>
+							<p class="opacity-80">
+								下面填写的是 <strong>IdP UserInfo JSON 中的字段路径</strong
+								>，不是神策字段名。其中只有“IdP UserInfo 登录用户名
+								Claim”读取的值会映射为神策登录用户名。
+							</p>
+						</div>
 						<div class="grid gap-4 sm:grid-cols-2">
 							<label class="block">
-								<span class="mb-2 block text-sm font-semibold">用户唯一标识 Claim</span>
+								<span class="mb-2 block text-sm font-semibold">IdP UserInfo 用户 ID Claim</span>
 								<input
 									class="input w-full"
 									bind:value={environment.genericSubjectClaim}
 									placeholder="sub"
 								/>
+								<span class="mt-1 block text-xs opacity-70">
+									从 IdP UserInfo 读取用户唯一标识（如 sub），映射为内部属性
+									sub，不用于匹配神策登录账号。
+								</span>
 							</label>
 							<label class="block">
-								<span class="mb-2 block text-sm font-semibold">用户名 Claim</span>
+								<span class="mb-2 block text-sm font-semibold">IdP UserInfo 登录用户名 Claim</span>
 								<input
 									class="input w-full"
 									bind:value={environment.genericUsernameClaim}
 									placeholder="preferred_username"
 								/>
+								<span class="mt-1 block text-xs opacity-70">
+									从 IdP UserInfo 读取账号字段（如 preferred_username），该值会映射为神策登录用户名
+									username，用于匹配神策账号。
+								</span>
 							</label>
 							<label class="block">
-								<span class="mb-2 block text-sm font-semibold">显示名称 Claim</span>
+								<span class="mb-2 block text-sm font-semibold">IdP UserInfo 显示名称 Claim</span>
 								<input
 									class="input w-full"
 									bind:value={environment.genericDisplayNameClaim}
 									placeholder="name"
 								/>
+								<span class="mt-1 block text-xs opacity-70">
+									从 IdP UserInfo 读取显示名称（如 name），映射为神策用户姓名 user_cname。
+								</span>
 							</label>
 							<label class="block">
-								<span class="mb-2 block text-sm font-semibold">邮箱 Claim</span>
+								<span class="mb-2 block text-sm font-semibold">IdP UserInfo 邮箱 Claim</span>
 								<input
 									class="input w-full"
 									bind:value={environment.genericEmailClaim}
 									placeholder="email"
 								/>
+								<span class="mt-1 block text-xs opacity-70">
+									从 IdP UserInfo 读取邮箱（如 email），映射为神策用户邮箱 email。
+								</span>
 							</label>
 						</div>
 						<span class="text-xs opacity-70">

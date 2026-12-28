@@ -160,9 +160,13 @@ public class SsoConfig {
         private String tokenUrl;
         private String userInfoUrl;
         private String scope;
+        /** IdP UserInfo JSON path mapped to the internal subject. */
         private String subjectClaim = "sub";
+        /** IdP UserInfo JSON path whose value is mapped to the Sensors login username. */
         private String usernameClaim = "preferred_username";
+        /** IdP UserInfo JSON path mapped to the Sensors display name. */
         private String displayNameClaim = "name";
+        /** IdP UserInfo JSON path mapped to the Sensors email. */
         private String emailClaim = "email";
     }
 
