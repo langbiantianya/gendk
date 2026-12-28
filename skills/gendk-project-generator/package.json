@@ -1,0 +1,5 @@
+{
+	"name": "gendk-project-generator",
+	"private": true,
+	"type": "module"
+}

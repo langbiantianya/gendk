@@ -4,8 +4,9 @@
 	"version": "0.0.1",
 	"type": "module",
 	"scripts": {
-		"dev": "cd mao && make build_go && cd .. && vite dev",
-		"build": "cd mao && make build_go && cd .. && vite build",
+		"dev": "cd mao && make build_go && cd .. && node scripts/build-skill.mjs && vite dev",
+		"build": "cd mao && make build_go && cd .. && node scripts/build-skill.mjs && vite build",
+		"build:skill": "node scripts/build-skill.mjs",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"test:runtime": "node --test tests/rule-runtime.test.js",
