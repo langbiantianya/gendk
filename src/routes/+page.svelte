@@ -10,6 +10,7 @@
 	import TextareaField from '$lib/component/TextareaField.svelte';
 	import { componentVisible, defaultFormValues, normalizeSelectValues } from '$lib/form';
 	import { getSsoDocumentByKey, resolveSsoDocumentLink } from '$lib/ssoDocs.js';
+	import { SKILL_DOWNLOAD_PATH, SKILL_PACKAGE_NAME } from '$lib/skillPackage.js';
 	import { getTemplateDocument, getTemplateDocumentByKey } from '$lib/templateDocs.js';
 	import { getGroupDocument } from '$lib/templateGroups.js';
 
@@ -338,5 +339,46 @@
 				</form>
 			{/key}
 		{/if}
+
+		<section class="mt-6 border-t border-base-300 pt-5" aria-labelledby="offline-skill-title">
+			<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+				<div class="min-w-0">
+					<h2 id="offline-skill-title" class="font-semibold">离线 Agent Skill</h2>
+					<p class="mt-1 text-xs leading-5 opacity-75">
+						下载并解压到 Agent 的 skills
+						目录，即可通过对话选择模板、填写参数并离线生成项目。运行时需要 Node.js 18
+						或更高版本，无需联网。
+					</p>
+				</div>
+				<!-- Static build artifact, not a SvelteKit route. -->
+				<!-- eslint-disable svelte/no-navigation-without-resolve -->
+				<a
+					class="btn btn-outline btn-sm shrink-0"
+					href={SKILL_DOWNLOAD_PATH}
+					download={`${SKILL_PACKAGE_NAME}.zip`}
+				>
+					<svg
+						xmlns="http://www.w3.org/2000/svg"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						class="size-4"
+						aria-hidden="true"
+					>
+						<path d="M12 3v12" />
+						<path d="m7 10 5 5 5-5" />
+						<path d="M5 21h14" />
+					</svg>
+					下载 Skill
+				</a>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			</div>
+			<code class="mt-3 block overflow-x-auto rounded-lg bg-base-200 px-3 py-2 text-xs opacity-80"
+				>{SKILL_DOWNLOAD_PATH}</code
+			>
+		</section>
 	</div>
 </main>
