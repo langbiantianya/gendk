@@ -1,4 +1,4 @@
 interface:
   display_name: '定开项目生成器'
-  short_description: '通过自然语言对话选择模板、收集配置并离线生成完整项目'
-  default_prompt: 'Use $gendk-project-generator to help me choose a template and generate a project offline.'
+  short_description: '通过逐步交互表单和可选项引导收集配置并离线生成项目'
+  default_prompt: 'Use $gendk-project-generator to guide me one step at a time with selectable options and generate a project offline.'
