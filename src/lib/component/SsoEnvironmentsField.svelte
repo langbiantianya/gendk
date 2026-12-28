@@ -1,4 +1,7 @@
 <script>
+	import SsoIntegrationHelp from './SsoIntegrationHelp.svelte';
+	import { getSsoDocument } from '$lib/ssoDocs.js';
+
 	/**
 	 * @type {{
 	 *   data: any,
@@ -169,6 +172,7 @@
 	{/if}
 
 	{#each environments as environment, index (environment)}
+		{@const ssoDocument = getSsoDocument(environment.provider, environment.protocol)}
 		<section class="rounded-xl border border-base-300 p-4">
 			<div class="mb-4 flex items-center justify-between gap-3">
 				<strong>环境 {index + 1}</strong>
@@ -209,14 +213,23 @@
 						</select>
 					</label>
 
-					<label class="block">
-						<span class="mb-2 block text-sm font-semibold">接入方式</span>
-						<select class="select w-full" bind:value={environment.protocol}>
+					<div class="block">
+						<div class="mb-2 flex items-center gap-1.5">
+							<label class="text-sm font-semibold" for={`sso-protocol-${index}`}>接入方式</label>
+							{#if ssoDocument}
+								<SsoIntegrationHelp {ssoDocument} />
+							{/if}
+						</div>
+						<select
+							id={`sso-protocol-${index}`}
+							class="select w-full"
+							bind:value={environment.protocol}
+						>
 							{#each protocolsFor(environment.provider) as protocol (protocol)}
 								<option value={protocol}>{protocolLabels[protocol]}</option>
 							{/each}
 						</select>
-					</label>
+					</div>
 				</div>
 
 				<label class="block">
