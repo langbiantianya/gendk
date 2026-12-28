@@ -36,12 +36,4 @@ dependencies {
     implementation("org.apache.commons:commons-lang3:3.22.0")
     implementation("com.sensorsdata.armada:hyperion-client:0.4.2")
     implementation("org.apache.zookeeper:zookeeper:3.9.7")
-
-    testImplementation("org.springframework.boot:spring-boot-starter-test")
-    testImplementation("junit:junit")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-}
-
-tasks.test {
-    useJUnitPlatform()
 }

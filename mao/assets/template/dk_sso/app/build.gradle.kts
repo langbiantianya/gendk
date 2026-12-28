@@ -33,12 +33,6 @@ dependencies {
     implementation("com.hazelcast:hazelcast")
     implementation("commons-codec:commons-codec:1.23.0")
     implementation("org.apache.commons:commons-lang3:3.22.0")
-
-    testImplementation("org.springframework.boot:spring-boot-starter-test")
-}
-
-tasks.withType<Test> {
-    useJUnitPlatform()
 }
 
 tasks.withType<JavaCompile> {
