@@ -210,6 +210,75 @@
 	<div
 		class={`w-full self-start rounded-2xl bg-base-100 p-6 shadow-xl ${selectedRule?.fileName === 'dk_sso' ? 'max-w-3xl' : 'max-w-lg'}`}
 	>
+		<section
+			class="mb-6 overflow-hidden rounded-xl border border-primary/30 bg-gradient-to-br from-primary/15 via-base-200 to-secondary/15 shadow-sm"
+			aria-labelledby="offline-skill-title"
+		>
+			<div class="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+				<div class="flex min-w-0 items-start gap-3">
+					<div
+						class="grid size-10 shrink-0 place-items-center rounded-lg bg-primary text-primary-content shadow-sm"
+						aria-hidden="true"
+					>
+						<svg
+							xmlns="http://www.w3.org/2000/svg"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							class="size-5"
+						>
+							<path d="m4 17 6-6-6-6" />
+							<path d="M12 19h8" />
+						</svg>
+					</div>
+					<div class="min-w-0">
+						<div class="flex flex-wrap items-center gap-2">
+							<span id="offline-skill-title" class="font-semibold">离线 Agent Skill</span>
+							<span class="badge badge-primary badge-sm">离线可用</span>
+						</div>
+						<p class="mt-1 text-xs leading-5 opacity-75">
+							下载并解压到 Agent 的 skills 目录，通过对话选择模板、填写参数并生成项目。需要 Node.js
+							18+，生成过程无需联网。
+						</p>
+					</div>
+				</div>
+				<!-- Static build artifact, not a SvelteKit route. -->
+				<!-- eslint-disable svelte/no-navigation-without-resolve -->
+				<a
+					class="btn btn-primary btn-sm w-full shrink-0 shadow-sm sm:w-auto"
+					href={SKILL_DOWNLOAD_PATH}
+					download={`${SKILL_PACKAGE_NAME}.zip`}
+				>
+					<svg
+						xmlns="http://www.w3.org/2000/svg"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						class="size-4"
+						aria-hidden="true"
+					>
+						<path d="M12 3v12" />
+						<path d="m7 10 5 5 5-5" />
+						<path d="M5 21h14" />
+					</svg>
+					下载 Skill
+				</a>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			</div>
+			<div
+				class="flex items-center gap-2 border-t border-primary/15 bg-base-100/60 px-4 py-2 text-xs"
+			>
+				<span class="shrink-0 opacity-60">下载地址</span>
+				<code class="min-w-0 overflow-x-auto font-mono opacity-80">{SKILL_DOWNLOAD_PATH}</code>
+			</div>
+		</section>
+
 		<h1 class="mb-6 text-2xl font-bold sm:text-3xl">application initializr</h1>
 
 		<div class="mb-6 grid gap-4">
@@ -339,46 +408,5 @@
 				</form>
 			{/key}
 		{/if}
-
-		<section class="mt-6 border-t border-base-300 pt-5" aria-labelledby="offline-skill-title">
-			<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-				<div class="min-w-0">
-					<h2 id="offline-skill-title" class="font-semibold">离线 Agent Skill</h2>
-					<p class="mt-1 text-xs leading-5 opacity-75">
-						下载并解压到 Agent 的 skills
-						目录，即可通过对话选择模板、填写参数并离线生成项目。运行时需要 Node.js 18
-						或更高版本，无需联网。
-					</p>
-				</div>
-				<!-- Static build artifact, not a SvelteKit route. -->
-				<!-- eslint-disable svelte/no-navigation-without-resolve -->
-				<a
-					class="btn btn-outline btn-sm shrink-0"
-					href={SKILL_DOWNLOAD_PATH}
-					download={`${SKILL_PACKAGE_NAME}.zip`}
-				>
-					<svg
-						xmlns="http://www.w3.org/2000/svg"
-						viewBox="0 0 24 24"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="2"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-						class="size-4"
-						aria-hidden="true"
-					>
-						<path d="M12 3v12" />
-						<path d="m7 10 5 5 5-5" />
-						<path d="M5 21h14" />
-					</svg>
-					下载 Skill
-				</a>
-				<!-- eslint-enable svelte/no-navigation-without-resolve -->
-			</div>
-			<code class="mt-3 block overflow-x-auto rounded-lg bg-base-200 px-3 py-2 text-xs opacity-80"
-				>{SKILL_DOWNLOAD_PATH}</code
-			>
-		</section>
 	</div>
 </main>
