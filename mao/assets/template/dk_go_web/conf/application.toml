@@ -1,0 +1,13 @@
+[application]
+name="{{.ModuleName}}"
+version="1.0"
+description="定开web模块"
+[server]
+host = "0.0.0.0"
+port = {{.ServerPort}}
+mode = "debug"
+
+[log_rotation]
+# 部署到 DINGKAI_BASE/program/<产品>/<模块> 下时，日志写入
+# DINGKAI_BASE/logs/<产品>/<模块>/app.log。
+retention_days = 15

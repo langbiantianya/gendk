@@ -42,5 +42,7 @@ if [ -z "${activite_profile}" ]; then
 fi
 export ACTIVITE_PROFILE="${activite_profile}"
 
-nohup bash -x "${shell_path}/bin/start_web.sh" "${log_path}" >>"${log_path}/start.out" 2>>"${log_path}/start.err" </dev/null &
+# 部署后的运行日志只由 server.exe 写入 log_path/app.log。
+# 丢弃启动器输出，避免 stdout/stderr 再写入其他日志文件。
+nohup bash "${shell_path}/bin/start_web.sh" "${log_path}" >/dev/null 2>&1 </dev/null &
 sleep 2

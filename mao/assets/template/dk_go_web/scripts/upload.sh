@@ -12,22 +12,18 @@ RELEASE_SERVER="10.1.1.247:28123"
 RSYNC_PREFIX="deliver@10.1.1.247::deliver"
 
 CUSTOMER_NAME=$1
-MODULE_NAME=${CI_PROJECT_NAME}
+MODULE_NAME="{{.ModuleName}}"
 COMMIT=$(git log -n 1 --format='%H %aI')
 MAJOR_VERSION=$(echo $CI_COMMIT_BRANCH | awk -F '/' '{print $2}')
 VERSION=${MAJOR_VERSION}.${CI_JOB_ID}
-OUTPUT_DIR=output/${MODULE_NAME}
-OUTPUT_DIR_TAR=${OUTPUT_DIR}/${MODULE_NAME}.tar
+OUTPUT_DIR=output
+OUTPUT_DIR_TAR=${OUTPUT_DIR}/${MODULE_NAME}.tar.gz
 
-# 必须先将要打包的东西放到output/<模块名>目录下
-if not test -d "${OUTPUT_DIR}"; then
-  echo 'output dir does not exists!'
+# 必须先执行 scripts/build.sh 生成模块压缩包
+if [ ! -f "${OUTPUT_DIR_TAR}" ]; then
+  echo 'package does not exist!'
   exit 1
 fi
-
-cd output/${MODULE_NAME}
-tar czf ${MODULE_NAME}.tar ./*
-cd -
 
 MD5=$(md5sum ${OUTPUT_DIR_TAR} | awk '{print $1}')
 
@@ -41,7 +37,7 @@ cat <<EOF >./post_params
 "build_by": "${GITLAB_USER_LOGIN}",
 "build_url": "${CI_PIPELINE_URL}",
 "md5": "${MD5}",
-"package_file_name": "${MODULE_NAME}.tar"
+"package_file_name": "${MODULE_NAME}.tar.gz"
 }
 EOF
 # 发给release server新建一个条目
@@ -56,4 +52,4 @@ curl -d '{"status": "SUCCEED"}' "http://${RELEASE_SERVER}/api/deliver_dev_packag
 # 输出下载链接
 echo "dowload url: http://download.sensorsdata.cn/release/deliver/${RSYNC_PATH}"
 # 新制品库
-curl -f -v -u ${NEXUS_USER}:${NEXUS_PASSWD} --upload-file ${OUTPUT_DIR_TAR} https://nexus-deliver-internal.sensorsdata.cn/repository/deliver-test/${CUSTOMER_NAME}/${MODULE_NAME}/${VERSION}/${MODULE_NAME}.tar
+curl -f -v -u ${NEXUS_USER}:${NEXUS_PASSWD} --upload-file ${OUTPUT_DIR_TAR} https://nexus-deliver-internal.sensorsdata.cn/repository/deliver-test/${CUSTOMER_NAME}/${MODULE_NAME}/${VERSION}/${MODULE_NAME}.tar.gz

@@ -3,12 +3,13 @@ package lib
 import (
 	"fmt"
 	"html/template"
+	"io"
 	"strings"
 
 	"{{.ModuleName}}/public"
 )
 
-func Banner(data any) {
+func Banner(data any, writer io.Writer) {
 	content, err := public.StaticFs.ReadFile("banner.txt")
 	if err != nil {
 		return
@@ -23,5 +24,5 @@ func Banner(data any) {
 		return
 	}
 	// 打印Banner内容
-	fmt.Println(result.String())
+	_, _ = fmt.Fprintln(writer, strings.TrimRight(result.String(), "\n"))
 }
