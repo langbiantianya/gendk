@@ -2,8 +2,8 @@ package config
 
 import (
 	"fmt"
-	"log"
 	"os"
+	"path/filepath"
 	"reflect"
 	"runtime"
 
@@ -28,13 +28,25 @@ type Config struct {
 		Port int
 		Mode string
 	}
+	LogRotation struct {
+		RetentionDays int `toml:"retention_days"`
+	} `toml:"log_rotation"`
 }
 
 var Conf Config
+var activeProfile string
+
+func ActiveProfile() string {
+	return activeProfile
+}
+
+func ActiveConfigFile() string {
+	return filepath.Join("conf", activeProfile)
+}
 
 // LoadConfig 加载配置文件，先加载基础配置，再用环境配置覆盖（仅覆盖非空值）
-// baseFile: 基础配置文件路径，如 "application.toml"
-// envFile: 环境配置文件路径，如 "application-dev.toml"
+// baseFile: 基础配置文件路径，如 "conf/application.toml"
+// envFile: 环境配置文件路径，如 "conf/application-dev.toml"
 // cfg: 配置结构体指针，用于接收解析结果
 func loadConfig(baseFile, envFile string, cfg interface{}) error {
 	// 检查配置结构体是否为指针
@@ -158,12 +170,12 @@ func init() {
 		profileActive = "-" + profileActive
 	}
 	profileActive = fmt.Sprintf("application%s.toml", profileActive)
-	defer func() {
-		log.SetOutput(os.Stdout)
-		log.Default().Printf("activity profile : %s", profileActive)
-		log.SetOutput(os.Stderr)
-	}()
-	err := loadConfig("application.toml", profileActive, &Conf)
+	activeProfile = profileActive
+	err := loadConfig(
+		filepath.Join("conf", "application.toml"),
+		filepath.Join("conf", profileActive),
+		&Conf,
+	)
 	if err != nil {
 		panic(err)
 	}

@@ -1,18 +1,22 @@
 #!/bin/sh
+set -eu
 
-# ${CI_PROJECT_NAME} 是建git仓库时项目名称
-OUTPUT_DIR="output/${CI_PROJECT_NAME}"
-#
-# 如果没有 output/${CI_PROJECT_NAME} 文件夹 就建一个
-if [ ! -d ${OUTPUT_DIR} ];then
-    mkdir -p "${OUTPUT_DIR}"
-fi
+MODULE_NAME="{{.ModuleName}}"
+OUTPUT_DIR="output"
+OUTPUT_TAR="${OUTPUT_DIR}/${MODULE_NAME}.tar.gz"
+BUILD_DIR=$(mktemp -d)
+PACKAGE_DIR="${BUILD_DIR}/package"
 
-mkdir -p build
-cp *.toml build
+cleanup() {
+    rm -rf "${BUILD_DIR}"
+}
+trap cleanup EXIT HUP INT TERM
+
+mkdir -p "${OUTPUT_DIR}" "${PACKAGE_DIR}/${MODULE_NAME}/conf"
+cp -R dingkai/. "${PACKAGE_DIR}/"
+
 go mod tidy
-CGO_ENABLED=0 go build -o build/server.exe
-cp -r build/* dingkai/{{.ModuleName}}
-rm -r build
+CGO_ENABLED=0 go build -o "${PACKAGE_DIR}/${MODULE_NAME}/server.exe" .
+cp -R conf/. "${PACKAGE_DIR}/${MODULE_NAME}/conf/"
 
-cp -r dingkai/*  "${OUTPUT_DIR}/"
+tar -czf "${OUTPUT_TAR}" -C "${PACKAGE_DIR}" .
